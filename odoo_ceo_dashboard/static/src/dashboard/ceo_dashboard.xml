@@ -26,12 +26,12 @@
                 <div class="o_odoo_ceo_dashboard_shell">
                     <div class="o_odoo_ceo_dashboard_error_panel">
                         <div class="o_odoo_ceo_dashboard_error_title">
-                            <i class="fa fa-exclamation-circle me-2" role="img" aria-hidden="true"/>
+                            <i class="oi me-2" data-icon="error" role="img" aria-hidden="true"/>
                             <span>Dashboard Telemetry Unavailable</span>
                         </div>
                         <p class="mb-3" t-out="this.state.errorMessage"/>
                         <button type="button" class="btn btn-primary btn-sm" t-on-click="() => this.onRefreshClick()">
-                            <i class="fa fa-refresh me-1" role="img" aria-hidden="true"/>
+                            <i class="oi me-1" data-icon="refresh" role="img" aria-hidden="true"/>
                             <span>Retry</span>
                         </button>
                     </div>
@@ -48,13 +48,13 @@
                     <div class="o_odoo_ceo_dashboard_header_inner">
                         <div class="o_odoo_ceo_dashboard_header_brand">
                             <div class="o_odoo_ceo_dashboard_eyebrow">
-                                <i class="fa fa-shield me-1" role="img" aria-hidden="true"/>
+                                <i class="oi me-1" data-icon="area_chart" role="img" aria-hidden="true"/>
                                 <span>EXECUTIVE OPERATIONS OVERVIEW · VERIFIED ODOO ORM TELEMETRY</span>
                             </div>
                             <h1 class="o_odoo_ceo_dashboard_title">CEO Executive Dashboard</h1>
                             <div class="o_odoo_ceo_dashboard_company_bar">
                                 <span class="o_odoo_ceo_dashboard_company_pill">
-                                    <i class="fa fa-building-o me-1" role="img" aria-hidden="true"/>
+                                    <i class="oi me-1" data-icon="business" role="img" aria-hidden="true"/>
                                     <strong t-out="meta.company.name"/>
                                     <t t-if="meta.company.selected_companies.length &gt; 1">
                                         <span class="ms-1 opacity-75">
@@ -64,16 +64,16 @@
                                 </span>
                                 <t t-if="meta.company.currency_name">
                                     <span class="o_odoo_ceo_dashboard_meta_pill">
-                                        <i class="fa fa-money me-1" role="img" aria-hidden="true"/>
+                                        <i class="oi me-1" data-icon="attach_money" role="img" aria-hidden="true"/>
                                         <span t-out="meta.company.currency_name"/>
                                         <t t-if="meta.company.currency_symbol">
-                                            (<span t-out="meta.company.currency_symbol"/>)
+                                            <span class="ms-1">(<t t-out="meta.company.currency_symbol"/>)</span>
                                         </t>
                                     </span>
                                 </t>
                                 <span class="o_odoo_ceo_dashboard_meta_pill">
-                                    <i class="fa fa-database me-1" role="img" aria-hidden="true"/>
-                                    <span t-out="summary.counts_by_state.available"/> / <span t-out="summary.total_sources"/> Sources Active
+                                    <i class="oi me-1" data-icon="database" role="img" aria-hidden="true"/>
+                                    <span t-out="summary.counts_by_state.available + ' / ' + summary.total_sources + ' Sources Active'"/>
                                 </span>
                             </div>
                         </div>
@@ -90,7 +90,8 @@
                                 t-on-click="() => this.onRefreshClick()"
                             >
                                 <i
-                                    t-attf-class="fa fa-refresh me-2 {{ this.state.isRefreshing ? 'fa-spin' : '' }}"
+                                    t-attf-class="oi me-2 {{ this.state.isRefreshing ? 'oi-spin' : '' }}"
+                                    data-icon="refresh"
                                     role="img"
                                     aria-hidden="true"
                                 />
@@ -185,7 +186,7 @@
                                 class="btn btn-outline-secondary btn-sm o_odoo_ceo_dashboard_reset_btn"
                                 t-on-click="() => this.onResetFilters()"
                             >
-                                <i class="fa fa-times me-1" role="img" aria-hidden="true"/>
+                                <i class="oi me-1" data-icon="close" role="img" aria-hidden="true"/>
                                 <span>Reset Filters</span>
                             </button>
                         </t>
@@ -199,7 +200,8 @@
                         <div class="o_odoo_ceo_dashboard_banner_content">
                             <div class="o_odoo_ceo_dashboard_banner_icon">
                                 <i
-                                    t-attf-class="fa {{ summary.headline_state === 'available' ? 'fa-check-circle' : 'fa-info-circle' }}"
+                                    class="oi"
+                                    t-att-data-icon="summary.headline_state === 'available' ? 'check_circle' : 'info'"
                                     role="img"
                                     aria-hidden="true"
                                 />
@@ -221,7 +223,7 @@
                                 class="btn btn-sm o_odoo_ceo_dashboard_apps_btn"
                                 t-on-click="() => this.onOpenAppsMenu()"
                             >
-                                <i class="fa fa-th-large me-1" role="img" aria-hidden="true"/>
+                                <i class="oi me-1" data-icon="apps" role="img" aria-hidden="true"/>
                                 <span>Open Odoo Apps</span>
                             </button>
                         </t>
@@ -246,7 +248,7 @@
                                 >
                                     <div class="o_odoo_ceo_dashboard_kpi_top">
                                         <span class="o_odoo_ceo_dashboard_kpi_icon">
-                                            <i t-attf-class="fa {{ kpi.icon }}" role="img" aria-hidden="true"/>
+                                            <i class="oi" t-att-data-icon="kpi.icon" role="img" aria-hidden="true"/>
                                         </span>
                                         <span
                                             t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(kpi.state) }}"
@@ -282,7 +284,7 @@
                                     <t t-if="kpi.state === 'available' and kpi.action">
                                         <div class="o_odoo_ceo_dashboard_kpi_drilldown">
                                             <span>Inspect records</span>
-                                            <i class="fa fa-arrow-right ms-1" role="img" aria-hidden="true"/>
+                                            <i class="oi ms-1" data-icon="arrow_forward" role="img" aria-hidden="true"/>
                                         </div>
                                     </t>
                                 </article>
@@ -326,7 +328,7 @@
                                                 <div class="o_odoo_ceo_dashboard_stage_stats">
                                                     <strong t-out="row.count"/>
                                                     <span class="text-muted ms-1">(<t t-out="row.share_pct"/>%)</span>
-                                                    <i class="fa fa-external-link ms-2 text-muted" role="img" aria-hidden="true"/>
+                                                    <i class="oi ms-2 text-muted" data-icon="open_in_new" role="img" aria-hidden="true"/>
                                                 </div>
                                             </button>
                                         </t>
@@ -336,7 +338,7 @@
                             <t t-else="">
                                 <div class="o_odoo_ceo_dashboard_empty_state">
                                     <div class="o_odoo_ceo_dashboard_empty_icon">
-                                        <i class="fa fa-pie-chart" role="img" aria-hidden="true"/>
+                                        <i class="oi" data-icon="pie_chart" role="img" aria-hidden="true"/>
                                     </div>
                                     <h3 class="o_odoo_ceo_dashboard_empty_title">Chart Suppressed — No Verified Workflow Data</h3>
                                     <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.charts.workflow_distribution.reason"/>
@@ -374,7 +376,7 @@
                                             <div class="o_odoo_ceo_dashboard_stage_stats">
                                                 <strong t-out="item.total"/>
                                                 <span class="text-muted ms-1">records</span>
-                                                <i class="fa fa-external-link ms-2 text-muted" role="img" aria-hidden="true"/>
+                                                <i class="oi ms-2 text-muted" data-icon="open_in_new" role="img" aria-hidden="true"/>
                                             </div>
                                         </button>
                                     </t>
@@ -383,7 +385,7 @@
                             <t t-else="">
                                 <div class="o_odoo_ceo_dashboard_empty_state">
                                     <div class="o_odoo_ceo_dashboard_empty_icon">
-                                        <i class="fa fa-bar-chart" role="img" aria-hidden="true"/>
+                                        <i class="oi" data-icon="bar_chart" role="img" aria-hidden="true"/>
                                     </div>
                                     <h3 class="o_odoo_ceo_dashboard_empty_title">Chart Suppressed — No Active Domain Records</h3>
                                     <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.charts.module_volume.reason"/>
@@ -428,7 +430,7 @@
                                                         t-on-click="() => this.onAlertActionClick(alert)"
                                                     >
                                                         <span>Inspect</span>
-                                                        <i class="fa fa-angle-right ms-1" role="img" aria-hidden="true"/>
+                                                        <i class="oi ms-1" data-icon="chevron_right" role="img" aria-hidden="true"/>
                                                     </button>
                                                 </div>
                                             </div>
@@ -438,7 +440,7 @@
                                 <t t-else="">
                                     <div class="o_odoo_ceo_dashboard_empty_state o_odoo_ceo_dashboard_empty_positive">
                                         <div class="o_odoo_ceo_dashboard_empty_icon">
-                                            <i class="fa fa-check-circle" role="img" aria-hidden="true"/>
+                                            <i class="oi" data-icon="check_circle" role="img" aria-hidden="true"/>
                                         </div>
                                         <h3 class="o_odoo_ceo_dashboard_empty_title">No Active Overdue or Approval Bottlenecks</h3>
                                         <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.alerts.reason"/>
@@ -448,7 +450,7 @@
                                 <t t-if="payload.alerts.coverage_warnings.length">
                                     <div class="o_odoo_ceo_dashboard_coverage_note mt-3">
                                         <div class="fw-semibold mb-1">
-                                            <i class="fa fa-info-circle me-1" role="img" aria-hidden="true"/>
+                                            <i class="oi me-1" data-icon="info" role="img" aria-hidden="true"/>
                                             <span>Deadline Coverage Notes</span>
                                         </div>
                                         <ul class="mb-0 ps-3">
@@ -462,7 +464,7 @@
                             <t t-else="">
                                 <div class="o_odoo_ceo_dashboard_empty_state">
                                     <div class="o_odoo_ceo_dashboard_empty_icon">
-                                        <i class="fa fa-bell-slash-o" role="img" aria-hidden="true"/>
+                                        <i class="oi" data-icon="notifications" role="img" aria-hidden="true"/>
                                     </div>
                                     <h3 class="o_odoo_ceo_dashboard_empty_title">Alerts Unavailable</h3>
                                     <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.alerts.reason"/>
@@ -511,7 +513,7 @@
                                                     aria-label="Open related Odoo document"
                                                     t-on-click="() => this.onActivityClick(act)"
                                                 >
-                                                    <i class="fa fa-external-link" role="img" aria-hidden="true"/>
+                                                    <i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>
                                                 </button>
                                             </t>
                                         </div>
@@ -521,7 +523,7 @@
                             <t t-else="">
                                 <div class="o_odoo_ceo_dashboard_empty_state">
                                     <div class="o_odoo_ceo_dashboard_empty_icon">
-                                        <i class="fa fa-clock-o" role="img" aria-hidden="true"/>
+                                        <i class="oi" data-icon="schedule" role="img" aria-hidden="true"/>
                                     </div>
                                     <h3 class="o_odoo_ceo_dashboard_empty_title">No Activity Feed Available</h3>
                                     <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.recent_activities.reason"/>
@@ -591,7 +593,7 @@
                                                             aria-label="Open department record"
                                                             t-on-click="() => this.onDepartmentClick(dept)"
                                                         >
-                                                            <i class="fa fa-external-link" role="img" aria-hidden="true"/>
+                                                            <i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>
                                                         </button>
                                                     </td>
                                                 </tr>
@@ -603,7 +605,7 @@
                             <t t-else="">
                                 <div class="o_odoo_ceo_dashboard_empty_state">
                                     <div class="o_odoo_ceo_dashboard_empty_icon">
-                                        <i class="fa fa-sitemap" role="img" aria-hidden="true"/>
+                                        <i class="oi" data-icon="account_tree" role="img" aria-hidden="true"/>
                                     </div>
                                     <h3 class="o_odoo_ceo_dashboard_empty_title">Department Metrics Not Shown</h3>
                                     <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.department_performance.reason"/>
@@ -624,13 +626,16 @@
                                 </div>
                                 <div class="o_odoo_ceo_dashboard_readiness_pills">
                                     <span class="o_odoo_ceo_dashboard_badge o_odoo_ceo_dashboard_badge_available">
-                                        Ready: <strong class="ms-1" t-out="summary.counts_by_state.available"/>
+                                        <span>Ready:</span>
+                                        <strong class="ms-1" t-out="summary.counts_by_state.available"/>
                                     </span>
                                     <span class="o_odoo_ceo_dashboard_badge o_odoo_ceo_dashboard_badge_no_records">
-                                        Empty: <strong class="ms-1" t-out="summary.counts_by_state.no_records"/>
+                                        <span>Empty:</span>
+                                        <strong class="ms-1" t-out="summary.counts_by_state.no_records"/>
                                     </span>
                                     <span class="o_odoo_ceo_dashboard_badge o_odoo_ceo_dashboard_badge_not_installed">
-                                        Not Installed: <strong class="ms-1" t-out="summary.counts_by_state.not_installed"/>
+                                        <span>Not Installed:</span>
+                                        <strong class="ms-1" t-out="summary.counts_by_state.not_installed"/>
                                     </span>
                                 </div>
                             </div>
@@ -655,7 +660,7 @@
                                                 <td>
                                                     <div class="d-flex align-items-center gap-2">
                                                         <span class="o_odoo_ceo_dashboard_source_icon">
-                                                            <i t-attf-class="fa {{ src.icon }}" role="img" aria-hidden="true"/>
+                                                            <i class="oi" t-att-data-icon="src.icon" role="img" aria-hidden="true"/>
                                                         </span>
                                                         <div>
                                                             <div class="fw-semibold" t-out="src.label"/>
@@ -692,7 +697,7 @@
                                                     </t>
                                                     <t t-else="">
                                                         <span class="text-success small">
-                                                            <i class="fa fa-check me-1" role="img" aria-hidden="true"/>
+                                                            <i class="oi me-1" data-icon="check" role="img" aria-hidden="true"/>
                                                             <t t-out="src.verified_fields.length"/>/<t t-out="src.required_fields.length"/> required fields
                                                         </span>
                                                     </t>
@@ -717,7 +722,7 @@
                                                             t-on-click="() => this.onOpenSourceClick(src)"
                                                         >
                                                             <span>Open</span>
-                                                            <i class="fa fa-external-link ms-1" role="img" aria-hidden="true"/>
+                                                            <i class="oi ms-1" data-icon="open_in_new" role="img" aria-hidden="true"/>
                                                         </button>
                                                     </t>
                                                     <t t-else="">
