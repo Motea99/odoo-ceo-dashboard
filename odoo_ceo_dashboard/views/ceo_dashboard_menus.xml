@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ceo_dashboard_action_overview" model="ir.actions.client">
+        <field name="name">CEO Executive Dashboard</field>
+        <field name="tag">odoo_ceo_dashboard.main</field>
+        <field name="path">ceo-dashboard</field>
+    </record>
+
+    <menuitem
+        id="ceo_dashboard_menu_root"
+        name="CEO Dashboard"
+        action="ceo_dashboard_action_overview"
+        web_icon="odoo_ceo_dashboard,static/description/icon.png"
+        groups="odoo_ceo_dashboard.odoo_ceo_dashboard_group_viewer"
+        sequence="5"
+    />
+
+    <menuitem
+        id="ceo_dashboard_menu_overview"
+        name="Executive Overview"
+        parent="ceo_dashboard_menu_root"
+        action="ceo_dashboard_action_overview"
+        groups="odoo_ceo_dashboard.odoo_ceo_dashboard_group_viewer"
+        sequence="10"
+    />
+</odoo>

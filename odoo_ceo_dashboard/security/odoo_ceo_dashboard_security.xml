@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_groups_privilege_ceo_dashboard" model="res.groups.privilege">
+        <field name="name">CEO Executive Dashboard</field>
+        <field name="sequence">25</field>
+        <field name="category_id" ref="base.module_category_productivity"/>
+    </record>
+
+    <record id="odoo_ceo_dashboard_group_viewer" model="res.groups">
+        <field name="name">CEO Dashboard: Viewer</field>
+        <field name="comment">Allows internal users to open the CEO Executive Dashboard while strictly enforcing each user's per-model Odoo access rights.</field>
+    </record>
+
+    <record id="base.group_user" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('odoo_ceo_dashboard.odoo_ceo_dashboard_group_viewer'))]"/>
+    </record>
+
+    <record id="odoo_ceo_dashboard_group_executive" model="res.groups">
+        <field name="name">Executive</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_ceo_dashboard"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+        <field name="comment">Executive users with full access to the CEO Executive Dashboard navigation.</field>
+    </record>
+</odoo>
