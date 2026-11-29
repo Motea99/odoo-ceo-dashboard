@@ -1,0 +1,739 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="odoo_ceo_dashboard.LifecycleChart">
+        <div class="o_odoo_ceo_dashboard_chart_canvas_wrap">
+            <canvas t-ref="this.chart.ref"/>
+        </div>
+    </t>
+
+    <t t-name="odoo_ceo_dashboard.ModuleVolumeChart">
+        <div class="o_odoo_ceo_dashboard_chart_canvas_wrap">
+            <canvas t-ref="this.chart.ref"/>
+        </div>
+    </t>
+
+    <t t-name="odoo_ceo_dashboard.Dashboard">
+        <div class="o_odoo_ceo_dashboard w-100 h-100 overflow-auto">
+            <t t-if="this.state.isLoading">
+                <div class="o_odoo_ceo_dashboard_loading">
+                    <div class="o_odoo_ceo_dashboard_spinner" role="status" aria-label="Loading executive dashboard"/>
+                    <p class="o_odoo_ceo_dashboard_loading_text">Discovering installed Odoo modules and verifying operational data...</p>
+                </div>
+            </t>
+
+            <t t-elif="this.state.errorMessage and !this.state.payload">
+                <div class="o_odoo_ceo_dashboard_shell">
+                    <div class="o_odoo_ceo_dashboard_error_panel">
+                        <div class="o_odoo_ceo_dashboard_error_title">
+                            <i class="fa fa-exclamation-circle me-2" role="img" aria-hidden="true"/>
+                            <span>Dashboard Telemetry Unavailable</span>
+                        </div>
+                        <p class="mb-3" t-out="this.state.errorMessage"/>
+                        <button type="button" class="btn btn-primary btn-sm" t-on-click="() => this.onRefreshClick()">
+                            <i class="fa fa-refresh me-1" role="img" aria-hidden="true"/>
+                            <span>Retry</span>
+                        </button>
+                    </div>
+                </div>
+            </t>
+
+            <t t-elif="this.state.payload">
+                <t t-set="payload" t-value="this.state.payload"/>
+                <t t-set="meta" t-value="payload.meta"/>
+                <t t-set="summary" t-value="payload.readiness_summary"/>
+
+                <!-- Executive Header -->
+                <header class="o_odoo_ceo_dashboard_header">
+                    <div class="o_odoo_ceo_dashboard_header_inner">
+                        <div class="o_odoo_ceo_dashboard_header_brand">
+                            <div class="o_odoo_ceo_dashboard_eyebrow">
+                                <i class="fa fa-shield me-1" role="img" aria-hidden="true"/>
+                                <span>EXECUTIVE OPERATIONS OVERVIEW · VERIFIED ODOO ORM TELEMETRY</span>
+                            </div>
+                            <h1 class="o_odoo_ceo_dashboard_title">CEO Executive Dashboard</h1>
+                            <div class="o_odoo_ceo_dashboard_company_bar">
+                                <span class="o_odoo_ceo_dashboard_company_pill">
+                                    <i class="fa fa-building-o me-1" role="img" aria-hidden="true"/>
+                                    <strong t-out="meta.company.name"/>
+                                    <t t-if="meta.company.selected_companies.length &gt; 1">
+                                        <span class="ms-1 opacity-75">
+                                            (+<t t-out="meta.company.selected_companies.length - 1"/> active)
+                                        </span>
+                                    </t>
+                                </span>
+                                <t t-if="meta.company.currency_name">
+                                    <span class="o_odoo_ceo_dashboard_meta_pill">
+                                        <i class="fa fa-money me-1" role="img" aria-hidden="true"/>
+                                        <span t-out="meta.company.currency_name"/>
+                                        <t t-if="meta.company.currency_symbol">
+                                            (<span t-out="meta.company.currency_symbol"/>)
+                                        </t>
+                                    </span>
+                                </t>
+                                <span class="o_odoo_ceo_dashboard_meta_pill">
+                                    <i class="fa fa-database me-1" role="img" aria-hidden="true"/>
+                                    <span t-out="summary.counts_by_state.available"/> / <span t-out="summary.total_sources"/> Sources Active
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="o_odoo_ceo_dashboard_header_actions">
+                            <div class="o_odoo_ceo_dashboard_timestamp">
+                                <span class="o_odoo_ceo_dashboard_timestamp_label">Snapshot UTC</span>
+                                <span class="o_odoo_ceo_dashboard_timestamp_value" t-out="meta.generated_at"/>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn o_odoo_ceo_dashboard_refresh_btn"
+                                t-att-disabled="this.state.isRefreshing"
+                                t-on-click="() => this.onRefreshClick()"
+                            >
+                                <i
+                                    t-attf-class="fa fa-refresh me-2 {{ this.state.isRefreshing ? 'fa-spin' : '' }}"
+                                    role="img"
+                                    aria-hidden="true"
+                                />
+                                <span t-out="this.state.isRefreshing ? 'Refreshing...' : 'Refresh Telemetry'"/>
+                            </button>
+                        </div>
+                    </div>
+                </header>
+
+                <main class="o_odoo_ceo_dashboard_shell">
+                    <!-- Filter Controls Bar -->
+                    <section class="o_odoo_ceo_dashboard_filter_bar" aria-label="Dashboard Filters">
+                        <div class="o_odoo_ceo_dashboard_filter_group">
+                            <label class="o_odoo_ceo_dashboard_filter_label" for="ceo_filter_date">Period</label>
+                            <select
+                                id="ceo_filter_date"
+                                class="form-select form-select-sm o_odoo_ceo_dashboard_select"
+                                t-on-change="(ev) => this.onDateRangeChange(ev)"
+                            >
+                                <option value="all" t-att-selected="this.state.filters.date_range === 'all'">All Time</option>
+                                <option value="today" t-att-selected="this.state.filters.date_range === 'today'">Today</option>
+                                <option value="7d" t-att-selected="this.state.filters.date_range === '7d'">Last 7 Days</option>
+                                <option value="30d" t-att-selected="this.state.filters.date_range === '30d'">Last 30 Days</option>
+                                <option value="90d" t-att-selected="this.state.filters.date_range === '90d'">Last 90 Days</option>
+                                <option value="ytd" t-att-selected="this.state.filters.date_range === 'ytd'">Year to Date</option>
+                                <option value="custom" t-att-selected="this.state.filters.date_range === 'custom'">Custom Range</option>
+                            </select>
+                        </div>
+
+                        <t t-if="this.state.filters.date_range === 'custom'">
+                            <div class="o_odoo_ceo_dashboard_filter_group">
+                                <label class="o_odoo_ceo_dashboard_filter_label" for="ceo_filter_from">From</label>
+                                <input
+                                    id="ceo_filter_from"
+                                    type="date"
+                                    class="form-control form-control-sm o_odoo_ceo_dashboard_date_input"
+                                    t-att-value="this.state.filters.date_from"
+                                    t-on-change="(ev) => this.onCustomDateChange('date_from', ev)"
+                                />
+                            </div>
+                            <div class="o_odoo_ceo_dashboard_filter_group">
+                                <label class="o_odoo_ceo_dashboard_filter_label" for="ceo_filter_to">To</label>
+                                <input
+                                    id="ceo_filter_to"
+                                    type="date"
+                                    class="form-control form-control-sm o_odoo_ceo_dashboard_date_input"
+                                    t-att-value="this.state.filters.date_to"
+                                    t-on-change="(ev) => this.onCustomDateChange('date_to', ev)"
+                                />
+                            </div>
+                        </t>
+
+                        <div class="o_odoo_ceo_dashboard_filter_group">
+                            <label class="o_odoo_ceo_dashboard_filter_label" for="ceo_filter_status">Lifecycle Status</label>
+                            <select
+                                id="ceo_filter_status"
+                                class="form-select form-select-sm o_odoo_ceo_dashboard_select"
+                                t-on-change="(ev) => this.onStatusFilterChange(ev)"
+                            >
+                                <option value="all" t-att-selected="this.state.filters.status === 'all'">All Statuses</option>
+                                <option value="completed" t-att-selected="this.state.filters.status === 'completed'">Completed</option>
+                                <option value="in_progress" t-att-selected="this.state.filters.status === 'in_progress'">In Progress</option>
+                                <option value="pending" t-att-selected="this.state.filters.status === 'pending'">Pending</option>
+                                <option value="delayed" t-att-selected="this.state.filters.status === 'delayed'">Delayed / Overdue</option>
+                            </select>
+                        </div>
+
+                        <div class="o_odoo_ceo_dashboard_filter_group">
+                            <label class="o_odoo_ceo_dashboard_filter_label" for="ceo_filter_source">Operational Domain</label>
+                            <select
+                                id="ceo_filter_source"
+                                class="form-select form-select-sm o_odoo_ceo_dashboard_select"
+                                t-att-disabled="!this.installedOperationalSources().length"
+                                t-on-change="(ev) => this.onSourceFilterChange(ev)"
+                            >
+                                <option value="all" t-att-selected="this.state.filters.source === 'all'">
+                                    <t t-out="this.installedOperationalSources().length ? 'All Installed Modules' : 'No Operational Modules Installed'"/>
+                                </option>
+                                <t t-foreach="this.installedOperationalSources()" t-as="src" t-key="src.model">
+                                    <option
+                                        t-att-value="src.model"
+                                        t-att-selected="this.state.filters.source === src.model"
+                                        t-out="src.label"
+                                    />
+                                </t>
+                            </select>
+                        </div>
+
+                        <t t-if="this.hasActiveFilters()">
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary btn-sm o_odoo_ceo_dashboard_reset_btn"
+                                t-on-click="() => this.onResetFilters()"
+                            >
+                                <i class="fa fa-times me-1" role="img" aria-hidden="true"/>
+                                <span>Reset Filters</span>
+                            </button>
+                        </t>
+                    </section>
+
+                    <!-- Readiness Status Banner -->
+                    <section
+                        t-attf-class="o_odoo_ceo_dashboard_readiness_banner o_odoo_ceo_dashboard_banner_{{ summary.headline_state }}"
+                        aria-label="System Data Readiness"
+                    >
+                        <div class="o_odoo_ceo_dashboard_banner_content">
+                            <div class="o_odoo_ceo_dashboard_banner_icon">
+                                <i
+                                    t-attf-class="fa {{ summary.headline_state === 'available' ? 'fa-check-circle' : 'fa-info-circle' }}"
+                                    role="img"
+                                    aria-hidden="true"
+                                />
+                            </div>
+                            <div>
+                                <div class="o_odoo_ceo_dashboard_banner_title_row">
+                                    <h2 class="o_odoo_ceo_dashboard_banner_title" t-out="summary.headline"/>
+                                    <span
+                                        t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(summary.headline_state) }}"
+                                        t-out="meta.state_labels[summary.headline_state]"
+                                    />
+                                </div>
+                                <p class="o_odoo_ceo_dashboard_banner_text mb-0" t-out="summary.explanation"/>
+                            </div>
+                        </div>
+                        <t t-if="summary.operational_installed === 0 and meta.is_system">
+                            <button
+                                type="button"
+                                class="btn btn-sm o_odoo_ceo_dashboard_apps_btn"
+                                t-on-click="() => this.onOpenAppsMenu()"
+                            >
+                                <i class="fa fa-th-large me-1" role="img" aria-hidden="true"/>
+                                <span>Open Odoo Apps</span>
+                            </button>
+                        </t>
+                    </section>
+
+                    <!-- Executive KPI Grid -->
+                    <section class="o_odoo_ceo_dashboard_section" aria-label="Key Performance Indicators">
+                        <div class="o_odoo_ceo_dashboard_section_header">
+                            <div>
+                                <h2 class="o_odoo_ceo_dashboard_section_title">Executive Operational Indicators</h2>
+                                <p class="o_odoo_ceo_dashboard_section_subtitle">
+                                    Metrics are computed solely from verified Odoo records. Unavailable states never display fabricated zeros.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="o_odoo_ceo_dashboard_kpi_grid">
+                            <t t-foreach="payload.kpis" t-as="kpi" t-key="kpi.key">
+                                <article
+                                    t-attf-class="o_odoo_ceo_dashboard_kpi_card o_odoo_ceo_dashboard_kpi_{{ kpi.state }} {{ kpi.state === 'available' and kpi.action ? 'o_odoo_ceo_dashboard_clickable' : '' }}"
+                                    t-on-click="() => this.onKpiActionClick(kpi)"
+                                >
+                                    <div class="o_odoo_ceo_dashboard_kpi_top">
+                                        <span class="o_odoo_ceo_dashboard_kpi_icon">
+                                            <i t-attf-class="fa {{ kpi.icon }}" role="img" aria-hidden="true"/>
+                                        </span>
+                                        <span
+                                            t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(kpi.state) }}"
+                                            t-out="kpi.state_label"
+                                        />
+                                    </div>
+
+                                    <h3 class="o_odoo_ceo_dashboard_kpi_title" t-out="kpi.title"/>
+
+                                    <t t-if="kpi.state === 'available'">
+                                        <div class="o_odoo_ceo_dashboard_kpi_value" t-out="kpi.formatted_value"/>
+                                        <t t-if="kpi.unit === 'percentage' and kpi.value !== null">
+                                            <div class="o_odoo_ceo_dashboard_progress_track" aria-hidden="true">
+                                                <div
+                                                    class="o_odoo_ceo_dashboard_progress_fill"
+                                                    t-attf-style="width: {{ Math.min(100, Math.max(0, kpi.value)) }}%;"
+                                                />
+                                            </div>
+                                        </t>
+                                    </t>
+                                    <t t-else="">
+                                        <div class="o_odoo_ceo_dashboard_kpi_unavailable">
+                                            <span class="o_odoo_ceo_dashboard_kpi_dash">—</span>
+                                            <span
+                                                class="o_odoo_ceo_dashboard_kpi_unavail_tag"
+                                                t-out="this.formatUnavailablePlaceholder(kpi.state)"
+                                            />
+                                        </div>
+                                    </t>
+
+                                    <p class="o_odoo_ceo_dashboard_kpi_subtitle" t-out="kpi.subtitle"/>
+
+                                    <t t-if="kpi.state === 'available' and kpi.action">
+                                        <div class="o_odoo_ceo_dashboard_kpi_drilldown">
+                                            <span>Inspect records</span>
+                                            <i class="fa fa-arrow-right ms-1" role="img" aria-hidden="true"/>
+                                        </div>
+                                    </t>
+                                </article>
+                            </t>
+                        </div>
+                    </section>
+
+                    <!-- Workflow Distribution & Module Breakdown Charts -->
+                    <section class="o_odoo_ceo_dashboard_two_col" aria-label="Operational Charts">
+                        <!-- Left: Workflow Stage Distribution -->
+                        <div class="o_odoo_ceo_dashboard_panel">
+                            <div class="o_odoo_ceo_dashboard_panel_header">
+                                <div>
+                                    <h2 class="o_odoo_ceo_dashboard_panel_title">Workflow &amp; Stage Distribution</h2>
+                                    <p class="o_odoo_ceo_dashboard_panel_subtitle">Lifecycle breakdown across active operational workflows</p>
+                                </div>
+                                <span
+                                    t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(payload.charts.workflow_distribution.state) }}"
+                                    t-out="payload.charts.workflow_distribution.state_label"
+                                />
+                            </div>
+
+                            <t t-if="payload.charts.workflow_distribution.state === 'available'">
+                                <CeoLifecycleChart
+                                    series="payload.charts.workflow_distribution.lifecycle_series"
+                                    total="payload.charts.workflow_distribution.total"
+                                />
+                                <t t-if="payload.charts.workflow_distribution.stage_rows.length">
+                                    <div class="o_odoo_ceo_dashboard_stage_list mt-3">
+                                        <div class="o_odoo_ceo_dashboard_stage_list_title">Verified Stage Breakdown (Click to Open)</div>
+                                        <t t-foreach="payload.charts.workflow_distribution.stage_rows" t-as="row" t-key="row.model + '_' + row.stage_name">
+                                            <button
+                                                type="button"
+                                                class="o_odoo_ceo_dashboard_stage_row"
+                                                t-on-click="() => this.onStageRowClick(row)"
+                                            >
+                                                <div class="o_odoo_ceo_dashboard_stage_meta">
+                                                    <span class="o_odoo_ceo_dashboard_stage_module" t-out="row.source_label"/>
+                                                    <span class="o_odoo_ceo_dashboard_stage_name" t-out="row.stage_name"/>
+                                                </div>
+                                                <div class="o_odoo_ceo_dashboard_stage_stats">
+                                                    <strong t-out="row.count"/>
+                                                    <span class="text-muted ms-1">(<t t-out="row.share_pct"/>%)</span>
+                                                    <i class="fa fa-external-link ms-2 text-muted" role="img" aria-hidden="true"/>
+                                                </div>
+                                            </button>
+                                        </t>
+                                    </div>
+                                </t>
+                            </t>
+                            <t t-else="">
+                                <div class="o_odoo_ceo_dashboard_empty_state">
+                                    <div class="o_odoo_ceo_dashboard_empty_icon">
+                                        <i class="fa fa-pie-chart" role="img" aria-hidden="true"/>
+                                    </div>
+                                    <h3 class="o_odoo_ceo_dashboard_empty_title">Chart Suppressed — No Verified Workflow Data</h3>
+                                    <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.charts.workflow_distribution.reason"/>
+                                </div>
+                            </t>
+                        </div>
+
+                        <!-- Right: Volume by Operational Module -->
+                        <div class="o_odoo_ceo_dashboard_panel">
+                            <div class="o_odoo_ceo_dashboard_panel_header">
+                                <div>
+                                    <h2 class="o_odoo_ceo_dashboard_panel_title">Operations by Business Domain</h2>
+                                    <p class="o_odoo_ceo_dashboard_panel_subtitle">Comparative operational volume per installed module</p>
+                                </div>
+                                <span
+                                    t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(payload.charts.module_volume.state) }}"
+                                    t-out="payload.charts.module_volume.state_label"
+                                />
+                            </div>
+
+                            <t t-if="payload.charts.module_volume.state === 'available'">
+                                <CeoModuleVolumeChart items="payload.charts.module_volume.items"/>
+                                <div class="o_odoo_ceo_dashboard_stage_list mt-3">
+                                    <div class="o_odoo_ceo_dashboard_stage_list_title">Active Domain Summary (Click to Open)</div>
+                                    <t t-foreach="payload.charts.module_volume.items" t-as="item" t-key="item.model">
+                                        <button
+                                            type="button"
+                                            class="o_odoo_ceo_dashboard_stage_row"
+                                            t-on-click="() => this.onModuleVolumeClick(item)"
+                                        >
+                                            <div class="o_odoo_ceo_dashboard_stage_meta">
+                                                <span class="o_odoo_ceo_dashboard_stage_name" t-out="item.label"/>
+                                                <span class="text-muted small ms-2" t-out="item.model"/>
+                                            </div>
+                                            <div class="o_odoo_ceo_dashboard_stage_stats">
+                                                <strong t-out="item.total"/>
+                                                <span class="text-muted ms-1">records</span>
+                                                <i class="fa fa-external-link ms-2 text-muted" role="img" aria-hidden="true"/>
+                                            </div>
+                                        </button>
+                                    </t>
+                                </div>
+                            </t>
+                            <t t-else="">
+                                <div class="o_odoo_ceo_dashboard_empty_state">
+                                    <div class="o_odoo_ceo_dashboard_empty_icon">
+                                        <i class="fa fa-bar-chart" role="img" aria-hidden="true"/>
+                                    </div>
+                                    <h3 class="o_odoo_ceo_dashboard_empty_title">Chart Suppressed — No Active Domain Records</h3>
+                                    <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.charts.module_volume.reason"/>
+                                </div>
+                            </t>
+                        </div>
+                    </section>
+
+                    <!-- Operational Alerts & Recent Activities -->
+                    <section class="o_odoo_ceo_dashboard_two_col" aria-label="Alerts and Recent Activities">
+                        <!-- Pending & Overdue Alerts -->
+                        <div class="o_odoo_ceo_dashboard_panel">
+                            <div class="o_odoo_ceo_dashboard_panel_header">
+                                <div>
+                                    <h2 class="o_odoo_ceo_dashboard_panel_title">Pending &amp; Overdue Alerts</h2>
+                                    <p class="o_odoo_ceo_dashboard_panel_subtitle">Actionable escalations backed by real deadline and approval conditions</p>
+                                </div>
+                                <span
+                                    t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(payload.alerts.state) }}"
+                                    t-out="payload.alerts.state_label"
+                                />
+                            </div>
+
+                            <t t-if="payload.alerts.state === 'available'">
+                                <t t-if="payload.alerts.items.length">
+                                    <div class="o_odoo_ceo_dashboard_alert_list">
+                                        <t t-foreach="payload.alerts.items" t-as="alert" t-key="alert.id">
+                                            <div t-attf-class="o_odoo_ceo_dashboard_alert_item {{ this.formatAlertSeverityClass(alert.severity) }}">
+                                                <div class="o_odoo_ceo_dashboard_alert_body">
+                                                    <div class="o_odoo_ceo_dashboard_alert_top">
+                                                        <span class="o_odoo_ceo_dashboard_alert_tag" t-out="alert.severity_label"/>
+                                                        <span class="o_odoo_ceo_dashboard_alert_source" t-out="alert.source_label"/>
+                                                    </div>
+                                                    <h3 class="o_odoo_ceo_dashboard_alert_title" t-out="alert.title"/>
+                                                    <p class="o_odoo_ceo_dashboard_alert_desc mb-0" t-out="alert.description"/>
+                                                </div>
+                                                <div class="o_odoo_ceo_dashboard_alert_cta">
+                                                    <span class="o_odoo_ceo_dashboard_alert_count" t-out="alert.count"/>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-dark"
+                                                        t-on-click="() => this.onAlertActionClick(alert)"
+                                                    >
+                                                        <span>Inspect</span>
+                                                        <i class="fa fa-angle-right ms-1" role="img" aria-hidden="true"/>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </t>
+                                <t t-else="">
+                                    <div class="o_odoo_ceo_dashboard_empty_state o_odoo_ceo_dashboard_empty_positive">
+                                        <div class="o_odoo_ceo_dashboard_empty_icon">
+                                            <i class="fa fa-check-circle" role="img" aria-hidden="true"/>
+                                        </div>
+                                        <h3 class="o_odoo_ceo_dashboard_empty_title">No Active Overdue or Approval Bottlenecks</h3>
+                                        <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.alerts.reason"/>
+                                    </div>
+                                </t>
+
+                                <t t-if="payload.alerts.coverage_warnings.length">
+                                    <div class="o_odoo_ceo_dashboard_coverage_note mt-3">
+                                        <div class="fw-semibold mb-1">
+                                            <i class="fa fa-info-circle me-1" role="img" aria-hidden="true"/>
+                                            <span>Deadline Coverage Notes</span>
+                                        </div>
+                                        <ul class="mb-0 ps-3">
+                                            <t t-foreach="payload.alerts.coverage_warnings" t-as="warn" t-key="warn_index">
+                                                <li t-out="warn"/>
+                                            </t>
+                                        </ul>
+                                    </div>
+                                </t>
+                            </t>
+                            <t t-else="">
+                                <div class="o_odoo_ceo_dashboard_empty_state">
+                                    <div class="o_odoo_ceo_dashboard_empty_icon">
+                                        <i class="fa fa-bell-slash-o" role="img" aria-hidden="true"/>
+                                    </div>
+                                    <h3 class="o_odoo_ceo_dashboard_empty_title">Alerts Unavailable</h3>
+                                    <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.alerts.reason"/>
+                                </div>
+                            </t>
+                        </div>
+
+                        <!-- Recent Activities -->
+                        <div class="o_odoo_ceo_dashboard_panel">
+                            <div class="o_odoo_ceo_dashboard_panel_header">
+                                <div>
+                                    <h2 class="o_odoo_ceo_dashboard_panel_title">Recent Operational Activities</h2>
+                                    <p class="o_odoo_ceo_dashboard_panel_subtitle" t-out="payload.recent_activities.reason"/>
+                                </div>
+                                <span
+                                    t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(payload.recent_activities.state) }}"
+                                    t-out="payload.recent_activities.state_label"
+                                />
+                            </div>
+
+                            <t t-if="payload.recent_activities.state === 'available' and payload.recent_activities.items.length">
+                                <div class="o_odoo_ceo_dashboard_activity_list">
+                                    <t t-foreach="payload.recent_activities.items" t-as="act" t-key="act.id">
+                                        <div class="o_odoo_ceo_dashboard_activity_item">
+                                            <div class="o_odoo_ceo_dashboard_activity_main">
+                                                <div class="o_odoo_ceo_dashboard_activity_top">
+                                                    <span
+                                                        t-attf-class="o_odoo_ceo_dashboard_activity_pill {{ this.formatActivityStatusClass(act.status) }}"
+                                                        t-out="act.status_label"
+                                                    />
+                                                    <span class="o_odoo_ceo_dashboard_activity_model" t-out="act.model_label"/>
+                                                    <span class="o_odoo_ceo_dashboard_activity_date" t-out="act.date_display"/>
+                                                </div>
+                                                <div class="o_odoo_ceo_dashboard_activity_title" t-out="act.title"/>
+                                                <div class="o_odoo_ceo_dashboard_activity_meta">
+                                                    <span t-out="act.record_name"/>
+                                                    <span class="mx-1">·</span>
+                                                    <span t-out="act.user_name"/>
+                                                </div>
+                                            </div>
+                                            <t t-if="act.target">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-light"
+                                                    title="Open related Odoo document"
+                                                    aria-label="Open related Odoo document"
+                                                    t-on-click="() => this.onActivityClick(act)"
+                                                >
+                                                    <i class="fa fa-external-link" role="img" aria-hidden="true"/>
+                                                </button>
+                                            </t>
+                                        </div>
+                                    </t>
+                                </div>
+                            </t>
+                            <t t-else="">
+                                <div class="o_odoo_ceo_dashboard_empty_state">
+                                    <div class="o_odoo_ceo_dashboard_empty_icon">
+                                        <i class="fa fa-clock-o" role="img" aria-hidden="true"/>
+                                    </div>
+                                    <h3 class="o_odoo_ceo_dashboard_empty_title">No Activity Feed Available</h3>
+                                    <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.recent_activities.reason"/>
+                                </div>
+                            </t>
+                        </div>
+                    </section>
+
+                    <!-- Department Performance (Conditional & Data-Backed) -->
+                    <section class="o_odoo_ceo_dashboard_section" aria-label="Department Performance">
+                        <div class="o_odoo_ceo_dashboard_panel">
+                            <div class="o_odoo_ceo_dashboard_panel_header">
+                                <div>
+                                    <h2 class="o_odoo_ceo_dashboard_panel_title">Department Operational Performance</h2>
+                                    <p class="o_odoo_ceo_dashboard_panel_subtitle">
+                                        Displayed strictly when HR Departments, Employee User links, and assigned operational records exist.
+                                    </p>
+                                </div>
+                                <span
+                                    t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(payload.department_performance.state) }}"
+                                    t-out="payload.department_performance.state_label"
+                                />
+                            </div>
+
+                            <t t-if="payload.department_performance.state === 'available' and payload.department_performance.departments.length">
+                                <p class="text-muted small mb-3">
+                                    <span t-out="payload.department_performance.reason"/>
+                                    <t t-if="payload.department_performance.unattributed_operations">
+                                        <span class="ms-1">
+                                            (<t t-out="payload.department_performance.unattributed_operations"/> unassigned or non-department operation(s) excluded from department rows.)
+                                        </span>
+                                    </t>
+                                </p>
+                                <div class="table-responsive">
+                                    <table class="table align-middle o_odoo_ceo_dashboard_table mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Department</th>
+                                                <th class="text-end">Employees</th>
+                                                <th class="text-end">Assigned Ops</th>
+                                                <th class="text-end">Completed</th>
+                                                <th class="text-end">In Progress</th>
+                                                <th class="text-end">Pending</th>
+                                                <th class="text-end">Delayed</th>
+                                                <th class="text-end">Completion Rate</th>
+                                                <th class="text-end">Open</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <t t-foreach="payload.department_performance.departments" t-as="dept" t-key="dept.id">
+                                                <tr>
+                                                    <td class="fw-semibold" t-out="dept.name"/>
+                                                    <td class="text-end" t-out="dept.employee_count"/>
+                                                    <td class="text-end fw-semibold" t-out="dept.total"/>
+                                                    <td class="text-end text-success" t-out="dept.completed"/>
+                                                    <td class="text-end text-primary" t-out="dept.in_progress"/>
+                                                    <td class="text-end text-warning" t-out="dept.pending"/>
+                                                    <td class="text-end text-danger" t-out="dept.delayed"/>
+                                                    <td class="text-end">
+                                                        <span class="fw-semibold" t-out="dept.completion_rate_formatted"/>
+                                                    </td>
+                                                    <td class="text-end">
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-light"
+                                                            title="Open department record"
+                                                            aria-label="Open department record"
+                                                            t-on-click="() => this.onDepartmentClick(dept)"
+                                                        >
+                                                            <i class="fa fa-external-link" role="img" aria-hidden="true"/>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </t>
+                            <t t-else="">
+                                <div class="o_odoo_ceo_dashboard_empty_state">
+                                    <div class="o_odoo_ceo_dashboard_empty_icon">
+                                        <i class="fa fa-sitemap" role="img" aria-hidden="true"/>
+                                    </div>
+                                    <h3 class="o_odoo_ceo_dashboard_empty_title">Department Metrics Not Shown</h3>
+                                    <p class="o_odoo_ceo_dashboard_empty_desc" t-out="payload.department_performance.reason"/>
+                                </div>
+                            </t>
+                        </div>
+                    </section>
+
+                    <!-- Data Source Readiness Matrix -->
+                    <section class="o_odoo_ceo_dashboard_section pb-4" aria-label="Data Source Readiness">
+                        <div class="o_odoo_ceo_dashboard_panel">
+                            <div class="o_odoo_ceo_dashboard_panel_header">
+                                <div>
+                                    <h2 class="o_odoo_ceo_dashboard_panel_title">Data Source Readiness &amp; ORM Discovery Matrix</h2>
+                                    <p class="o_odoo_ceo_dashboard_panel_subtitle">
+                                        Real-time verification of module installation, ORM read permissions, required schema fields, and record availability.
+                                    </p>
+                                </div>
+                                <div class="o_odoo_ceo_dashboard_readiness_pills">
+                                    <span class="o_odoo_ceo_dashboard_badge o_odoo_ceo_dashboard_badge_available">
+                                        Ready: <strong class="ms-1" t-out="summary.counts_by_state.available"/>
+                                    </span>
+                                    <span class="o_odoo_ceo_dashboard_badge o_odoo_ceo_dashboard_badge_no_records">
+                                        Empty: <strong class="ms-1" t-out="summary.counts_by_state.no_records"/>
+                                    </span>
+                                    <span class="o_odoo_ceo_dashboard_badge o_odoo_ceo_dashboard_badge_not_installed">
+                                        Not Installed: <strong class="ms-1" t-out="summary.counts_by_state.not_installed"/>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table align-middle o_odoo_ceo_dashboard_table mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Data Source</th>
+                                            <th>Odoo Model</th>
+                                            <th>Role</th>
+                                            <th>Readiness State</th>
+                                            <th>Schema Verification</th>
+                                            <th class="text-end">Records</th>
+                                            <th>Diagnostic Detail</th>
+                                            <th class="text-end">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <t t-foreach="payload.data_sources" t-as="src" t-key="src.model">
+                                            <tr>
+                                                <td>
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <span class="o_odoo_ceo_dashboard_source_icon">
+                                                            <i t-attf-class="fa {{ src.icon }}" role="img" aria-hidden="true"/>
+                                                        </span>
+                                                        <div>
+                                                            <div class="fw-semibold" t-out="src.label"/>
+                                                            <div class="text-muted small">App: <span t-out="src.app_name"/></div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <code class="o_odoo_ceo_dashboard_code" t-out="src.model"/>
+                                                </td>
+                                                <td>
+                                                    <span
+                                                        class="text-capitalize small text-muted"
+                                                        t-out="src.category"
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <span
+                                                        t-attf-class="o_odoo_ceo_dashboard_badge {{ this.formatStateBadgeClass(src.state) }}"
+                                                        t-out="meta.state_labels[src.state]"
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <t t-if="!src.installed">
+                                                        <span class="text-muted small">—</span>
+                                                    </t>
+                                                    <t t-elif="!src.accessible">
+                                                        <span class="text-danger small">Read Restricted</span>
+                                                    </t>
+                                                    <t t-elif="src.missing_fields.length">
+                                                        <span class="text-warning small">
+                                                            Missing: <t t-out="src.missing_fields.join(', ')"/>
+                                                        </span>
+                                                    </t>
+                                                    <t t-else="">
+                                                        <span class="text-success small">
+                                                            <i class="fa fa-check me-1" role="img" aria-hidden="true"/>
+                                                            <t t-out="src.verified_fields.length"/>/<t t-out="src.required_fields.length"/> required fields
+                                                        </span>
+                                                    </t>
+                                                </td>
+                                                <td class="text-end fw-semibold">
+                                                    <t t-if="src.total_records === null">
+                                                        <span class="text-muted">—</span>
+                                                    </t>
+                                                    <t t-else="">
+                                                        <span t-out="src.filtered_records"/>
+                                                        <t t-if="src.filtered_records !== src.total_records">
+                                                            <span class="text-muted fw-normal small"> / <t t-out="src.total_records"/></span>
+                                                        </t>
+                                                    </t>
+                                                </td>
+                                                <td class="small text-muted" t-out="src.status_message"/>
+                                                <td class="text-end">
+                                                    <t t-if="src.can_open">
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-outline-secondary"
+                                                            t-on-click="() => this.onOpenSourceClick(src)"
+                                                        >
+                                                            <span>Open</span>
+                                                            <i class="fa fa-external-link ms-1" role="img" aria-hidden="true"/>
+                                                        </button>
+                                                    </t>
+                                                    <t t-else="">
+                                                        <span class="text-muted small">—</span>
+                                                    </t>
+                                                </td>
+                                            </tr>
+                                        </t>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </main>
+            </t>
+        </div>
+    </t>
+
+</templates>
