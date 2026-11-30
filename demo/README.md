@@ -1,6 +1,6 @@
 # DEPLOY-004 — Portable, loopback-only Odoo CEO showcase
 
-This directory contains the deployment companion for **شركة النافذة للتقنية / Al-Nafitha Technology**. The companion addon is `demo/odoo_ceo_dashboard_public_demo/` (`20.0.2.0.0`); it does not modify or rebuild the protected `odoo_ceo_dashboard` (`20.0.2.0.0`) addon or `packages/odoo_ceo_dashboard.zip`.
+This directory contains the deployment companion for **شركة النافذة للتقنية / Al-Nafitha Technology**. The companion addon is `demo/odoo_ceo_dashboard_public_demo/` (`20.0.2.0.1`); it does not modify or rebuild the protected `odoo_ceo_dashboard` (`20.0.2.0.0`) addon or `packages/odoo_ceo_dashboard.zip`.
 
 The intended topology remains read-only and private:
 
@@ -116,6 +116,65 @@ chmod 600 "$backup"
 ```
 
 The PostgreSQL data directory and Odoo filestore must be backed up/restored together. Codespaces retention, backup restore, and persistence across Codespace rebuild/deletion are **NOT VERIFIED**; do not treat a stopped Codespace as a backup.
+
+## DEPLOY-018 — targeted update of the existing Codespace (operator-run)
+
+This is a controlled **module update**, not provisioning. It assumes the operator-provided release worktree `/workspaces/odoo-ceo-release` and runtime `/home/codespace/.local/share/odoo-ceo-demo`. Arena has not run these commands against that target. Expect a brief service interruption while the managed Odoo/Nginx processes stop and restart. The current public Codespace URL and port `8080` are not changed by this procedure; do not change Codespaces port visibility.
+
+The update checks out code commit `7012ca4f782169206205d3973d0da344c201b295`, stops only the stack managed by `stack.sh`, starts PostgreSQL on its existing loopback-only configuration, updates only `odoo_ceo_dashboard_public_demo`, then starts the same stack. The XML upgrade hook re-synchronizes the dedicated service identity and explicit read-only ACLs. It never adds rights to `base.public_user` or manager groups. `--no-http` keeps Odoo HTTP/gevent listeners off during the one-shot update. No database, filestore, secret, activation, Nginx, URL, or port initialization/reset is performed.
+
+Run from a Bash shell in the Codespace:
+
+```bash
+set -Eeuo pipefail
+cd /workspaces/odoo-ceo-release
+git fetch origin arena/b6ab6e00-odoo-ceo-dashboard
+git checkout --detach 7012ca4f782169206205d3973d0da344c201b295
+export DEMO_HOME=/home/codespace/.local/share/odoo-ceo-demo
+
+bash demo/scripts/stack.sh status
+bash demo/scripts/stack.sh stop
+source demo/scripts/common.sh
+"$POSTGRES_BIN/pg_ctl" -D "$POSTGRES_DATA" -l "$POSTGRES_LOG" -w start
+"$ODOO_VENV/bin/python" "$ODOO_SOURCE/odoo-bin" server \
+  --config="$ODOO_CONFIG" \
+  --database="$DB_NAME" \
+  --addons-path="$ODOO_SOURCE/addons,$REPO_ROOT,$DEMO_DIR" \
+  --data-dir="$ODOO_DATA" \
+  --update=odoo_ceo_dashboard_public_demo \
+  --stop-after-init \
+  --no-http \
+  --logfile="$LOG_ROOT/deploy-018-update.log"
+bash demo/scripts/stack.sh start
+bash demo/scripts/stack.sh health
+```
+
+If the update fails, do not run the fresh provisioner, `--init`, database creation/drop commands, activation methods, or any port-forwarding changes. Roll back the code and re-run the same targeted module update at the previous release:
+
+```bash
+set -Eeuo pipefail
+cd /workspaces/odoo-ceo-release
+git fetch origin arena/b6ab6e00-odoo-ceo-dashboard
+git checkout --detach 91471fd8a5db399491c5bb44c75ba8c7709356d0
+export DEMO_HOME=/home/codespace/.local/share/odoo-ceo-demo
+
+bash demo/scripts/stack.sh stop
+source demo/scripts/common.sh
+"$POSTGRES_BIN/pg_ctl" -D "$POSTGRES_DATA" -l "$POSTGRES_LOG" -w start
+"$ODOO_VENV/bin/python" "$ODOO_SOURCE/odoo-bin" server \
+  --config="$ODOO_CONFIG" \
+  --database="$DB_NAME" \
+  --addons-path="$ODOO_SOURCE/addons,$REPO_ROOT,$DEMO_DIR" \
+  --data-dir="$ODOO_DATA" \
+  --update=odoo_ceo_dashboard_public_demo \
+  --stop-after-init \
+  --no-http \
+  --logfile="$LOG_ROOT/deploy-018-rollback.log"
+bash demo/scripts/stack.sh start
+bash demo/scripts/stack.sh health
+```
+
+Rollback restores the previous source/module version in place; it does not restore, recreate, or reinitialize PostgreSQL or the Odoo filestore. Neither command calls the one-time activation method. The initialization routine only supplies missing defaults and preserves existing activation parameters; operators must still compare the target's persisted activation/expiry values before and after the maintenance window. If the service remains unhealthy, keep the data directories intact and investigate logs under `$DEMO_HOME/logs/`.
 
 ## Credentials
 
