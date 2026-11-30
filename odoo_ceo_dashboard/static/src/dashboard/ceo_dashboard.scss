@@ -1109,6 +1109,40 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     }
 }
 
+.o_odoo_ceo_dashboard_footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid $o-odoo-ceo-dashboard-border;
+    direction: rtl;
+    unicode-bidi: isolate;
+}
+
+.o_odoo_ceo_dashboard_credit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.32rem 0.9rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.78);
+    color: #475569;
+    font-family: "Tajawal", "DejaVu Sans", sans-serif;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    direction: rtl;
+    unicode-bidi: isolate;
+}
+
+.o_odoo_ceo_dashboard_credit_year {
+    color: #1e293b;
+    font-weight: 700;
+    unicode-bidi: isolate;
+}
+
 @media (max-width: 575.98px) {
     .o_odoo_ceo_dashboard_header {
         padding: 1.15rem 0.9rem;

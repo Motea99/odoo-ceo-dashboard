@@ -706,6 +706,10 @@
 
                     </t>
                 </t>
+
+                <footer class="o_odoo_ceo_dashboard_footer" dir="rtl" lang="ar" data-testid="ceo-developer-credit">
+                    <span class="o_odoo_ceo_dashboard_credit">تطوير : د. مطيع السماوي <span dir="ltr" class="o_odoo_ceo_dashboard_credit_year">@2027</span></span>
+                </footer>
             </div>
         </div>
     </t>
