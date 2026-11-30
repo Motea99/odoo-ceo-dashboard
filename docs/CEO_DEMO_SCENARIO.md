@@ -17,7 +17,7 @@ For an internal, authenticated walkthrough, use a separately prepared training d
 
 ## Planned 60–90 second video
 
-**Status:** Planned. Publish a link after the video is produced, reviewed, and uploaded.
+**Status:** The [MP4 walkthrough](Odoo%20M%20Alsamawi.mp4) is linked from the [project README](../README.md). The table below preserves the suggested recording sequence.
 
 | Time | Screen recording |
 | --- | --- |
@@ -27,4 +27,4 @@ For an internal, authenticated walkthrough, use a separately prepared training d
 | 48–65 s | Show alerts, departments, and source readiness. |
 | 65–80 s | Switch to English, show the mobile layout, and end on the developer credit. |
 
-Place a linked thumbnail directly below the README's live-demo link. Use a 1280 × 720, 16:9 JPG or PNG based on an actual dashboard still. Preserve the Arabic dashboard title, demo-data notice, and recognizable KPIs. Use a short label such as **جولة في اللوحة التنفيذية** and alt text that identifies it as a product walkthrough. Keep business records, account details, and operator controls out of the recording and thumbnail.
+The README links the video from the captured Arabic dashboard overview. For future thumbnail exports, use a 1280 × 720, 16:9 JPG or PNG based on an actual dashboard still. Preserve the Arabic dashboard title, demo-data notice, and recognizable KPIs. Use a short label such as **جولة في اللوحة التنفيذية** and alt text that identifies it as a product walkthrough. Keep business records, account details, and operator controls out of the recording and thumbnail.
