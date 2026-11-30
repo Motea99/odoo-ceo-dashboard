@@ -6,9 +6,9 @@
 
 [Open the live demo · فتح العرض المباشر](https://obscure-space-engine-7vqj96vxwvvr2x9g4-8080.app.github.dev/ceo-demo) · [Download the installable addon · تنزيل الإضافة](packages/odoo_ceo_dashboard.zip?raw=true) · [Screenshot gallery · معرض الصور](docs/SCREENSHOTS.md)
 
-**[▶ شاهد جولة في اللوحة التنفيذية · Watch the dashboard walkthrough](docs/Odoo%20M%20Alsamawi.mp4)**
+**[▶ فيديو يستعرض الواجهة التنفيذية · Executive dashboard walkthrough](https://raw.githubusercontent.com/Motea99/odoo-ceo-dashboard/refs/heads/arena/b6ab6e00-odoo-ceo-dashboard/docs/Odoo%20M%20Alsamawi.mp4)**
 
-[![معاينة فيديو لوحة متابعة الأداء التنفيذي · Executive dashboard video preview](docs/screenshots/public-demo/arabic-overview.jpg)](docs/Odoo%20M%20Alsamawi.mp4)
+[![معاينة فيديو لوحة متابعة الأداء التنفيذي · Executive dashboard video preview](docs/screenshots/public-demo/arabic-overview.jpg)](https://raw.githubusercontent.com/Motea99/odoo-ceo-dashboard/refs/heads/arena/b6ab6e00-odoo-ceo-dashboard/docs/Odoo%20M%20Alsamawi.mp4)
 
 *Anonymous Codespaces demo, captured 30 November 2026 · لقطة من العرض العام في ٣٠ نوفمبر ٢٠٢٦*
 
@@ -68,6 +68,6 @@ The dashboard brings operational indicators from Odoo into one executive view. L
 
 ## Media | الوسائط
 
-[Watch the dashboard walkthrough on GitHub · شاهد الجولة على GitHub](docs/Odoo%20M%20Alsamawi.mp4) (MP4).
+[فيديو يستعرض الواجهة التنفيذية · Executive dashboard walkthrough](https://raw.githubusercontent.com/Motea99/odoo-ceo-dashboard/refs/heads/arena/b6ab6e00-odoo-ceo-dashboard/docs/Odoo%20M%20Alsamawi.mp4) (MP4).
 
 **تطوير: د. مطيع السماوي**
