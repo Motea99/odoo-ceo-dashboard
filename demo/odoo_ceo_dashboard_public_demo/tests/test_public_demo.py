@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import json
+import re
 
 import psycopg2
 from werkzeug.datastructures import MultiDict
@@ -95,6 +96,32 @@ class TestCeoPublicDemoUnit(TransactionCase):
         self.assertTrue(service_user, "Dedicated service user must exist.")
         self.assertTrue(service_user._is_internal())
         self.assertFalse(self.env(user=service_user).is_system())
+        self.assertEqual(
+            service_user.company_ids.ids,
+            [self.env.ref('base.main_company').id],
+            "The demo service identity must stay scoped to the single showcase company.",
+        )
+
+        # The five operational sources must be readable through explicit showcase ACLs.
+        required_read_fields = {
+            'crm.lead': ('name', 'stage_id', 'probability', 'active', 'create_date'),
+            'project.task': ('name', 'state', 'create_date'),
+            'sale.order': ('name', 'state', 'date_order'),
+            'purchase.order': ('name', 'state', 'date_order'),
+            'stock.picking': ('name', 'state', 'create_date'),
+        }
+        for model_name, field_names in required_read_fields.items():
+            model_as_demo = self.env[model_name].with_user(service_user)
+            self.assertTrue(
+                model_as_demo.has_access('read'),
+                f"{model_name} must be readable by the dedicated showcase identity",
+            )
+            for field_name in field_names:
+                field = model_as_demo._fields.get(field_name)
+                self.assertTrue(
+                    field and model_as_demo.has_field_access(field, 'read'),
+                    f"{model_name}.{field_name} must be readable by the showcase identity",
+                )
 
         # Password must be NULL so interactive login is impossible
         self.env.cr.execute("SELECT password FROM res_users WHERE id = %s", (service_user.id,))
@@ -348,6 +375,178 @@ class TestCeoPublicDemoUnit(TransactionCase):
             with self.assertRaises(PublicDemoExpiredError):
                 service.check_demo_active_and_unexpired()
 
+    def test_06_seeded_public_payload_coverage_kpis_charts_and_filters(self):
+        if self.env.cr.dbname != ALLOWED_DEMO_DBNAME:
+            self.skipTest(f"Only runs on {ALLOWED_DEMO_DBNAME}")
+
+        expected_sources = {
+            'crm.lead',
+            'project.task',
+            'sale.order',
+            'purchase.order',
+            'stock.picking',
+            'hr.employee',
+            'hr.department',
+            'mail.activity',
+        }
+        operational_sources = {
+            'crm.lead',
+            'project.task',
+            'sale.order',
+            'purchase.order',
+            'stock.picking',
+        }
+        expected_highlights = {'sales', 'purchases', 'inventory', 'crm', 'projects'}
+        service = self.env['ceo.public.demo.service']
+
+        with _temporary_activation(self):
+            payload = service.get_public_demo_payload(MultiDict([('lang', 'en')]))
+            source_filtered = service.get_public_demo_payload(
+                MultiDict([('lang', 'en'), ('source', 'sale.order')])
+            )
+            date_filtered = service.get_public_demo_payload(
+                MultiDict([('lang', 'en'), ('date_range', '30d')])
+            )
+            status_filtered = service.get_public_demo_payload(
+                MultiDict([('lang', 'en'), ('status', 'completed')])
+            )
+
+        sources = {source['model']: source for source in payload['data_sources']}
+        self.assertEqual(set(sources), expected_sources)
+        for model_name, source in sources.items():
+            self.assertEqual(source['state'], 'available', model_name)
+            self.assertTrue(source['accessible'], model_name)
+            self.assertIsInstance(source['total_records'], int, model_name)
+            self.assertGreater(source['total_records'], 0, model_name)
+
+        readiness = payload['readiness_summary']
+        self.assertEqual(readiness['total_sources'], 8)
+        self.assertEqual(readiness['counts_by_state']['available'], 8)
+        self.assertEqual(readiness['operational_installed'], 5)
+        self.assertEqual(readiness['operational_with_records'], 5)
+
+        highlights = {item['key']: item for item in payload['domain_highlights']}
+        self.assertEqual(set(highlights), expected_highlights)
+        for key, highlight in highlights.items():
+            self.assertEqual(highlight['state'], 'available', key)
+            self.assertTrue(highlight['headline_value'], key)
+
+        kpis = {item['key']: item for item in payload['kpis']}
+        self.assertEqual(len(kpis), 6)
+        for key in (
+            'total_operations',
+            'completed_operations',
+            'in_progress_operations',
+            'pending_operations',
+            'completion_rate',
+        ):
+            self.assertEqual(kpis[key]['state'], 'available', key)
+
+        source_total = sum(sources[name]['filtered_records'] for name in operational_sources)
+        self.assertEqual(kpis['total_operations']['value'], source_total)
+        completed = kpis['completed_operations']['value']
+        in_progress = kpis['in_progress_operations']['value']
+        pending = kpis['pending_operations']['value']
+        rate_denominator = completed + in_progress + pending
+        self.assertGreater(rate_denominator, 0)
+        self.assertEqual(
+            kpis['completion_rate']['value'],
+            round(completed / rate_denominator * 100, 1),
+        )
+
+        self.assertEqual(payload['charts']['workflow_distribution']['state'], 'available')
+        self.assertTrue(payload['charts']['workflow_distribution']['lifecycle_series'])
+        module_volume = payload['charts']['module_volume']
+        self.assertEqual(module_volume['state'], 'available')
+        self.assertEqual(
+            {item['model'] for item in module_volume['items']},
+            operational_sources,
+        )
+
+        self.assertEqual(source_filtered['meta']['filters']['source'], 'sale.order')
+        filtered_kpis = {item['key']: item for item in source_filtered['kpis']}
+        self.assertEqual(
+            filtered_kpis['total_operations']['value'],
+            sources['sale.order']['filtered_records'],
+        )
+        self.assertEqual(
+            {item['model'] for item in source_filtered['charts']['module_volume']['items']},
+            {'sale.order'},
+        )
+        self.assertEqual(date_filtered['meta']['filters']['date_range'], '30d')
+        self.assertTrue(date_filtered['meta']['filters']['resolved_from'])
+        self.assertTrue(date_filtered['meta']['filters']['resolved_to'])
+        self.assertEqual(status_filtered['meta']['filters']['status'], 'completed')
+        self.assertEqual(
+            {item['key']: item for item in status_filtered['kpis']}['total_operations']['value'],
+            {item['key']: item for item in status_filtered['kpis']}['completed_operations']['value'],
+        )
+
+        self.assertEqual(payload['meta']['company']['name'], 'Synthetic Showcase Company (Demo)')
+        self.assertTrue(payload['meta']['environment']['is_demo_showcase'])
+        self.assertEqual(payload['meta']['user_name'], 'Read-Only Demo Visitor')
+        serialized = json.dumps(payload, ensure_ascii=False).lower()
+        for credential_marker in ('password', 'session_id', 'db_password', 'admin_passwd'):
+            self.assertNotIn(credential_marker, serialized)
+        self.assertEqual(_collect_forbidden_exposures(payload), [])
+
+    def test_07_module_upgrade_reconciles_missing_operational_read_acls(self):
+        if self.env.cr.dbname != ALLOWED_DEMO_DBNAME:
+            self.skipTest(f"Only runs on {ALLOWED_DEMO_DBNAME}")
+
+        operational_models = (
+            'crm.lead',
+            'sale.order',
+            'purchase.order',
+            'stock.picking',
+        )
+        service_user = self.env['res.users'].sudo().search(
+            [('login', '=', DEMO_READONLY_USER_LOGIN)], limit=1
+        )
+        readonly_group = self.env.ref(
+            'odoo_ceo_dashboard_public_demo.group_public_demo_readonly_service'
+        )
+        IrAccess = self.env['ir.access'].sudo()
+        model_ids = self.env['ir.model'].sudo().search(
+            [('model', 'in', operational_models)]
+        ).ids
+
+        class RollbackAclReconciliation(Exception):
+            pass
+
+        try:
+            with self.env.cr.savepoint():
+                stale_rows = IrAccess.search([
+                    ('group_id', '=', readonly_group.id),
+                    ('model_id', 'in', model_ids),
+                ])
+                self.assertEqual(
+                    set(stale_rows.mapped('model_id.model')),
+                    set(operational_models),
+                )
+                stale_rows.unlink()
+                service_env = self.env(user=service_user)
+                for model_name in operational_models:
+                    self.assertFalse(
+                        service_env[model_name].has_access('read'),
+                        f"{model_name} should fail closed while its explicit demo ACL is absent",
+                    )
+
+                # This is the function invoked by upgrading the companion addon.
+                self.env['ceo.public.demo.service'].sudo()._initialize_public_demo_environment()
+                service_env = self.env(user=service_user)
+                for model_name in operational_models:
+                    model = service_env[model_name]
+                    self.assertTrue(model.has_access('read'), model_name)
+                    self.assertFalse(model.has_access('create'), model_name)
+                    self.assertFalse(model.has_access('write'), model_name)
+                    self.assertFalse(model.has_access('unlink'), model_name)
+                raise RollbackAclReconciliation()
+        except RollbackAclReconciliation:
+            pass
+        finally:
+            self.env.invalidate_all()
+
 
 @tagged('post_install', '-at_install')
 class TestCeoPublicDemoHttp(HttpCase):
@@ -381,6 +580,49 @@ class TestCeoPublicDemoHttp(HttpCase):
             self.assertEqual(page_resp.headers.get('Referrer-Policy'), 'no-referrer')
             self.assertIn('noindex', page_resp.headers.get('X-Robots-Tag', ''))
             self.assertNotIn('session_id=', page_resp.headers.get('Set-Cookie', ''))
+
+            csp = page_resp.headers.get('Content-Security-Policy', '')
+            self.assertIn("font-src 'self'", csp)
+            self.assertIn("connect-src 'self'", csp)
+            self.assertNotIn("script-src *", csp)
+
+            css_match = re.search(
+                r'href="([^\"]*/web/assets/[^\"]+/odoo_ceo_dashboard_public_demo\.assets_public_demo(?:\.min)?\.css)"',
+                page_resp.text,
+            )
+            self.assertTrue(css_match, "Public page must link its dedicated CSS bundle.")
+            css_resp = self.url_open(css_match.group(1))
+            self.assertEqual(css_resp.status_code, 200)
+            css_text = css_resp.text
+            self.assertIn('Material Symbols Outlined', css_text)
+            self.assertIn('.oi:before', css_text)
+            self.assertIn('content: attr(data-icon)', css_text)
+            self.assertRegex(
+                css_text,
+                r'\.o_ceo_public_demo_root \.o_odoo_ceo_dashboard_credit_year\{[^}]*display:\s*none',
+            )
+
+            font_match = re.search(
+                r'url\([\"\']?(/web/assets/[^\"\')]+/web\.material_symbols_outlined(?:\.min)?\.woff2)[\"\']?\)',
+                css_text,
+            )
+            self.assertTrue(
+                font_match,
+                "Material Symbols must use the explicitly allowlisted compiled WOFF2 asset.",
+            )
+            font_resp = self.url_open(font_match.group(1))
+            self.assertEqual(font_resp.status_code, 200)
+            self.assertIn('font/woff2', font_resp.headers.get('Content-Type', ''))
+
+            js_match = re.search(
+                r'src="([^\"]*/web/assets/[^\"]+/odoo_ceo_dashboard_public_demo\.assets_public_demo(?:\.min)?\.js)"',
+                page_resp.text,
+            )
+            self.assertTrue(js_match, "Public page must link its dedicated JS bundle.")
+            js_resp = self.url_open(js_match.group(1))
+            self.assertEqual(js_resp.status_code, 200)
+            self.assertIn('publicCredit.textContent', js_resp.text)
+            self.assertIn('تطوير : د. مطيع السماوي', js_resp.text)
 
             api_resp = self.url_open('/ceo-demo/api/payload?lang=en')
             self.assertEqual(api_resp.status_code, 200)

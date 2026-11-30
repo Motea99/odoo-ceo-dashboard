@@ -3,7 +3,7 @@
 
 {
     'name': 'Al-Nafitha CEO Dashboard — Public Read-Only Showcase Endpoint',
-    'version': '20.0.2.0.0',
+    'version': '20.0.2.0.1',
     'summary': 'Isolated anonymous read-only demonstration endpoint restricted strictly to ceo_synthetic_showcase',
     'description': """
 Al-Nafitha Technology — Isolated Public Read-Only Demonstration Companion
@@ -38,7 +38,9 @@ Security Controls:
             'web/static/lib/bootstrap/scss/_variables-dark.scss',
             'web/static/lib/bootstrap/scss/_maps.scss',
             ('include', 'web._assets_bootstrap_frontend'),
-            'web/static/lib/odoo_ui_icons/odoo_ui_icons.css',
+            ('include', 'web.material_symbols_outlined'),
+            'web/static/src/webclient/icons_mappings/rtl_icons.scss',
+            'web/static/src/webclient/icons.scss',
             'odoo_ceo_dashboard/static/src/dashboard/ceo_dashboard.scss',
             'odoo_ceo_dashboard_public_demo/static/src/public_demo.scss',
             'web/static/src/module_loader.js',

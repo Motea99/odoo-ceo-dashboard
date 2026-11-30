@@ -38,3 +38,8 @@ body.o_ceo_public_demo_body {
         background-color: #f8fafc !important;
     }
 }
+
+/* Keep the public credit text limited to the requested attribution. */
+.o_ceo_public_demo_root .o_odoo_ceo_dashboard_credit_year {
+    display: none !important;
+}
