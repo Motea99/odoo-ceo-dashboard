@@ -1,33 +1,73 @@
-# شركة النافذة للتقنية | Al-Nafitha Technology — CEO Monitoring Dashboard
+# CEO Executive Dashboard | لوحة متابعة الأداء التنفيذي
 
-Standalone bilingual (**Arabic RTL default + English LTR**) Executive Monitoring Dashboard addon (`odoo_ceo_dashboard` `20.0.2.0.0`) for **Odoo Community 20.0**, built with dynamic ORM discovery, strict five-state data honesty, explicit executive group isolation, Owl 3 (`3.0.0-beta.1`) compatibility, and zero fabricated business data.
+**Al-Nafitha Technology | شركة النافذة للتقنية**
 
----
+<kbd>Odoo Community 20.0</kbd> <kbd>Addon 20.0.2.0.0</kbd> <kbd>العربية RTL / English LTR</kbd>
 
-## Deliverables Index
+[Open the live demo · فتح العرض المباشر](https://obscure-space-engine-7vqj96vxwvvr2x9g4-8080.app.github.dev/ceo-demo) · [Download the installable addon · تنزيل الإضافة](packages/odoo_ceo_dashboard.zip?raw=true) · [Screenshot gallery · معرض الصور](docs/SCREENSHOTS.md)
 
-1. **Installable Addon Source Code (`IMPLEMENTED` / `VERIFIED`):** [`odoo_ceo_dashboard/`](odoo_ceo_dashboard/)
-2. **Distributable Addon ZIP Package (`VERIFIED` — `118,821` bytes, 25 files):** [`packages/odoo_ceo_dashboard.zip`](packages/odoo_ceo_dashboard.zip)
-3. **Exact State & Recovery Report:** [`docs/PROJECT_RECOVERY_REPORT.md`](docs/PROJECT_RECOVERY_REPORT.md)
-4. **Installation & Upgrade Guide:** [`docs/INSTALLATION.md`](docs/INSTALLATION.md)
-5. **KPI Definitions, Sector Highlights & ORM Mapping:** [`docs/KPI_AND_DATA_MAPPING.md`](docs/KPI_AND_DATA_MAPPING.md)
-6. **Security & Multi-Company Governance Guide:** [`docs/SECURITY.md`](docs/SECURITY.md)
-7. **Runtime Verification & Test Report:** [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md)
-8. **CEO Demonstration & Executive Walkthrough Scenario:** [`docs/CEO_DEMO_SCENARIO.md`](docs/CEO_DEMO_SCENARIO.md)
-9. **Production Deployment & Rollout Checklist:** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
-10. **Live Odoo 20.0 Runtime Screenshots (`VERIFIED` — Captured from Live `odoo-bin` + PostgreSQL 16 + Headless Chromium):**
-    - [`docs/screenshots/01_bare_odoo_empty_state.png`](docs/screenshots/01_bare_odoo_empty_state.png) — Clean `ceo_dashboard_demo` database (`0` optional apps installed, Arabic RTL default, `التطبيق غير مثبت`, no demo banner, zero fabricated numbers)
-    - [`docs/screenshots/02_installed_apps_zero_records.png`](docs/screenshots/02_installed_apps_zero_records.png) — Installed business modules with `0` operational records (`لا توجد سجلات` / `No Records`, suppressed charts, zero misleading zeros)
-    - [`docs/screenshots/03_ceo_demo_populated_overview.png`](docs/screenshots/03_ceo_demo_populated_overview.png) — `ceo_synthetic_showcase` in Arabic RTL (`شركة النافذة للتقنية`) with unmistakable Demonstration / Training Data Warning Banner, 6 KPIs, 5 Sector Highlight cards, 2 Chart.js canvases, Alerts, Activities, Departments, and Readiness Matrix
-    - [`docs/screenshots/04_mobile_responsive_view.png`](docs/screenshots/04_mobile_responsive_view.png) — Mobile responsive Arabic RTL view (`390px` viewport, zero horizontal overflow)
-    - [`docs/screenshots/05_ceo_demo_english_ltr_overview.png`](docs/screenshots/05_ceo_demo_english_ltr_overview.png) — `ceo_synthetic_showcase` switched live in-dashboard to English LTR (`Al-Nafitha Technology`)
-    - [`docs/screenshots/06_unauthorized_internal_user_denied.png`](docs/screenshots/06_unauthorized_internal_user_denied.png) — Ordinary internal user (`demo` / `base.group_user` only) blocked from executive telemetry (`صلاحية وصول مقيدة`)
+[![Arabic executive dashboard with the synthetic-data notice and six KPI cards](docs/screenshots/public-demo/arabic-overview.jpg)](docs/SCREENSHOTS.md)
 
----
+*Anonymous Codespaces demo, captured 30 November 2026 · لقطة من العرض العام في ٣٠ نوفمبر ٢٠٢٦*
 
-## Core Architectural Guarantees
+## Executive overview | الملخص التنفيذي
 
-- **Approved Independent Brand Identity (`VERIFIED`):** Primary identity is **شركة النافذة للتقنية** (Arabic default, `dir="rtl"`) and **Al-Nafitha Technology** (English support, `dir="ltr"`), with an instant in-dashboard `العربية | English` switcher and bundled open-source `Tajawal` (SIL OFL 1.1) typography.
-- **Zero Fake Data & Database Separation (`VERIFIED`):** Never inserts fabricated records into `ceo_dashboard_demo`, never confuses `None` (unavailable) with `0` (verified zero), and automatically displays a prominent warning banner whenever running on a demonstration/training database (`ceo_synthetic_showcase`).
-- **Strict Executive Security (`VERIFIED` / `TESTED`):** Never auto-grants viewer access to `base.group_user`. Enforced across `ir.ui.menu`, Owl client action group verification, and server-side `@api.model` `AccessError` checks with zero `sudo()` permission bypass and zero raw SQL.
-- **Owl 3 (`3.0.0-beta.1`) Hardened (`VERIFIED` / `TESTED`):** Uses `owl.useProps || owl.props`, `types.function()`, `signal.ref()`, single-argument `useEffect(fn)` + `untrack()`, QWeb `t-out` (zero deprecation warnings in `?debug=assets`), and controlled `<select t-att-value="...">` bindings.
+The dashboard brings operational indicators from Odoo into one executive view. Leadership can see where work is progressing, where deadlines are slipping, and which departments or sectors need follow-up. A data-readiness panel explains when an indicator cannot be calculated from the records and permissions available to the viewer.
+
+تجمع اللوحة مؤشرات العمليات من أودو في واجهة واحدة تساعد الإدارة على متابعة الإنجاز والتأخر، وتحديد القطاعات والأقسام التي تحتاج إلى متابعة. وتوضح لوحة جاهزية البيانات أسباب تعذّر احتساب أي مؤشر بحسب السجلات المتاحة وصلاحيات المستخدم.
+
+> **Public demo:** All demonstration records are synthetic training fixtures. The link is temporary and subject to Codespaces availability and the demo's activation window. GitHub may show a forwarded-port notice before the dashboard opens.
+>
+> **العرض العام:** جميع سجلات العرض اصطناعية ومخصصة للتدريب. الرابط مؤقت ويعتمد على توفر Codespaces وسريان مدة العرض. قد تظهر رسالة من GitHub قبل فتح اللوحة.
+
+## What the dashboard shows | ما تعرضه اللوحة
+
+| Executive KPIs · المؤشرات التنفيذية | Operational sectors · القطاعات التشغيلية |
+| --- | --- |
+| Total Operations · إجمالي العمليات | Sales · المبيعات |
+| Completed Operations · العمليات المكتملة | Purchasing · المشتريات |
+| In Progress · قيد التنفيذ | Inventory · المخزون |
+| Pending · بانتظار الإجراء | CRM · إدارة علاقات العملاء |
+| Delayed Operations · العمليات المتأخرة | Projects · المشاريع |
+| Completion Rate · معدل الإنجاز | |
+
+- **Workflow and trends · سير العمل:** Interactive workflow-distribution and sector-volume charts with period, workflow status, and source filters.
+- **Management follow-up · المتابعة الإدارية:** Department performance, operational alerts, recent activities, and source readiness. Department attribution depends on configured user and employee links.
+- **Bilingual and responsive · ثنائية اللغة ومتجاوبة:** Switch between Arabic RTL and English LTR on desktop and mobile.
+- **Odoo data and permissions · البيانات والصلاحيات:** The authenticated addon reads through the Odoo ORM and scopes results to the viewer's roles, company access, and record rules. Drill-down is available where supported by the authenticated addon and the viewer's access.
+- **Technology · التقنية:** Odoo Community 20.0, Python and PostgreSQL, Owl 3, QWeb/XML, JavaScript, SCSS, Chart.js through Odoo's web bundle, and bundled Tajawal fonts. The anonymous demo uses a separate Odoo companion addon behind Nginx.
+
+## Screenshots | لقطات الواجهة
+
+| Anonymous public demo · العرض العام | Authenticated addon · الإضافة الداخلية |
+| --- | --- |
+| [Arabic KPIs](docs/screenshots/public-demo/arabic-overview.jpg) · [English KPIs](docs/screenshots/public-demo/english-overview.jpg) | [Arabic overview](docs/screenshots/03_ceo_demo_populated_overview.png) · [English overview](docs/screenshots/05_ceo_demo_english_ltr_overview.png) |
+| [Sectors and charts](docs/screenshots/public-demo/sectors-and-charts.jpg) · [Alerts and activities](docs/screenshots/public-demo/alerts-and-activities.jpg) · [Departments and readiness](docs/screenshots/public-demo/departments-and-readiness.jpg) | [Mobile](docs/screenshots/04_mobile_responsive_view.png) · [Access denied](docs/screenshots/06_unauthorized_internal_user_denied.png) |
+| [Mobile overview](docs/screenshots/public-demo/arabic-mobile.png) · [Earlier public captures](docs/SCREENSHOTS.md#historical-arena-anonymous-demo) | [Historical capture details and empty states](docs/SCREENSHOTS.md#historical-arena-authenticated-addon) |
+
+## Installation | التثبيت
+
+1. Download the [verified addon ZIP](packages/odoo_ceo_dashboard.zip?raw=true) and confirm its SHA-256 in the [installation guide](docs/INSTALLATION.md).
+2. Extract `odoo_ceo_dashboard/` into a configured custom addons directory. Install or upgrade it first on a staging database.
+3. Grant **Dashboard Viewer** or **Executive** to approved internal users. Review their Odoo app and company access before rollout.
+
+**Company databases use the standalone addon. Never install the public-demo companion on a real company database.**
+
+**لقواعد بيانات الشركات، ثبّت الإضافة المستقلة فقط. إضافة العرض العام مخصصة لبيئة تدريبية معزولة.**
+
+## Documentation | التوثيق
+
+| Executive users · الإدارة | Technical delivery · التسليم التقني |
+| --- | --- |
+| [دليل استخدام اللوحة التنفيذية](docs/EXECUTIVE_USER_GUIDE_AR.md) | [Installation and upgrade](docs/INSTALLATION.md) · [Deployment](docs/DEPLOYMENT.md) |
+| [CEO demonstration guide](docs/CEO_DEMO_SCENARIO.md) | [Architecture](docs/ARCHITECTURE.md) · [KPI and data-source mapping](docs/KPI_AND_DATA_MAPPING.md) |
+| [Screenshot gallery and evidence](docs/SCREENSHOTS.md) | [Security and roles](docs/SECURITY.md) · [Compatibility and limitations](docs/COMPATIBILITY.md) · [Test and verification report](docs/TEST_REPORT.md) |
+| [Product video brief](docs/CEO_DEMO_SCENARIO.md#planned-6090-second-video) | [Changelog](CHANGELOG.md) · [Proposed release notes and integration plan](docs/RELEASE_20.0.2.0.0.md) · [Recovery record](docs/PROJECT_RECOVERY_REPORT.md) |
+
+## Media | الوسائط
+
+A 60–90 second walkthrough is planned. Once uploaded, its linked thumbnail will sit below the live demo link. The [video brief](docs/CEO_DEMO_SCENARIO.md#planned-6090-second-video) includes the sequence and thumbnail specification.
+
+فيديو تعريفي مدته ٦٠–٩٠ ثانية قيد التخطيط. تُضاف صورته المصغرة أسفل رابط العرض بعد إنتاجه ورفعه.
+
+**تطوير: د. مطيع السماوي**

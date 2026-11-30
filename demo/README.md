@@ -1,5 +1,7 @@
 # DEPLOY-004 — Portable, loopback-only Odoo CEO showcase
 
+> **Demonstration only. Never install the public-demo companion on a real company database.** See the [deployment guide](../docs/DEPLOYMENT.md) for the standalone addon and the [verification report](../docs/TEST_REPORT.md) for Codespaces endpoint observations.
+
 This directory contains the deployment companion for **شركة النافذة للتقنية / Al-Nafitha Technology**. The companion addon is `demo/odoo_ceo_dashboard_public_demo/` (`20.0.2.0.1`); it does not modify or rebuild the protected `odoo_ceo_dashboard` (`20.0.2.0.0`) addon or `packages/odoo_ceo_dashboard.zip`.
 
 The intended topology remains read-only and private:

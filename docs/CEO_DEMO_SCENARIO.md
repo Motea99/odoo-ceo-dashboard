@@ -1,32 +1,30 @@
-# CEO Demonstration & Executive Walkthrough Scenario
+# CEO demonstration guide
 
-## 1. Preparing the Two Strict Environments
+## Five-minute walkthrough
 
-Never mix clean operational databases with demonstration datasets:
+Open the [public showcase](https://obscure-space-engine-7vqj96vxwvvr2x9g4-8080.app.github.dev/ceo-demo) before the meeting. It uses synthetic training fixtures and depends on the temporary Codespace and the existing demo window. The [screenshot gallery](SCREENSHOTS.md) is the fallback if the link is unavailable.
 
-1. **Clean Baseline (`ceo_dashboard_demo` — Production Readiness Proof):**
-   - Installed with `-i odoo_ceo_dashboard --without-demo`.
-   - Demonstrates how **شركة النافذة للتقنية / Al-Nafitha Technology** handles unconfigured or empty modules honestly (`التطبيق غير مثبت` / `لا توجد سجلات`) with **zero fabricated zeros** and **no** demo warning banner.
-2. **Executive Showcase (`ceo_synthetic_showcase` — Feature & Visualization Proof):**
-   - Installed in a separate database with `-i odoo_ceo_dashboard,crm,project,sale_management,purchase,stock,hr --with-demo`.
-   - Automatically displays the amber **تنبيه بيئة العرض التدريبية / Demonstration & Training Data Notice** banner at the top of the dashboard so stakeholders never mistake training records for live company performance.
+| Time | Show | Say |
+| --- | --- | --- |
+| 0:00–0:40 | Arabic overview, company context, and training-data notice | «هذه لوحة المتابعة التنفيذية لشركة النافذة للتقنية. الأرقام في هذا العرض تدريبية.» |
+| 0:40–1:35 | Six executive KPIs and five operational sectors | «يستطيع المدير متابعة حجم العمل والإنجاز والتأخّر، ثم معرفة القطاعات التي تحتاج إلى متابعة.» |
+| 1:35–2:35 | Workflow and sector charts. Choose **Sales Orders** in the source filter, then reset. | «يمكن تضييق نطاق العرض إلى قطاع واحد أو فترة محددة لفهم مصدر المؤشر.» |
+| 2:35–3:30 | Alerts, recent activities, and department performance | «تجمع اللوحة التنبيهات والأنشطة وأداء الأقسام لتسهيل ترتيب أولويات المتابعة.» |
+| 3:30–4:15 | Readiness matrix and the historical access-denied capture | «توضح اللوحة ما يمكن احتسابه حسب البيانات والصلاحيات. وفي أودو يقتصر الوصول على الحسابات المخوّلة.» |
+| 4:15–5:00 | Switch to English, then show the mobile view | «يمكن التبديل بين العربية والإنجليزية، ومتابعة المؤشرات من الهاتف.» |
 
----
+For an internal, authenticated walkthrough, use a separately prepared training database and an approved executive account. Show a KPI or alert drill-down only where the authenticated session offers it. The public demo omits record-level navigation. [Executive user guide](EXECUTIVE_USER_GUIDE_AR.md)
 
-## 2. Five-Minute Executive Walkthrough (`ceo_synthetic_showcase`)
+## Planned 60–90 second video
 
-1. **Open `/odoo/ceo-dashboard` as an Authorized Executive:**
-   - Observe that the dashboard opens immediately in **Arabic (`dir="rtl"`)** under the **شركة النافذة للتقنية** header badge, displaying the active company (`My Company`), currency (`USD`), user pill, and verification timestamp.
-   - Point out the prominent **Demonstration Environment** warning banner confirming transparent governance over training data.
-2. **Review Headline Operational KPIs & Sector Highlights:**
-   - Inspect the 6 headline operational KPIs (`إجمالي العمليات`, `العمليات المكتملة`, `قيد التنفيذ`, `بانتظار الإجراء`, `العمليات المتأخرة`, `معدل الإنجاز`).
-   - Review the 5 commercial & operational sector cards right below: **Sales & Confirmed Revenue**, **Procurement & Purchases**, **Inventory, Movements & Availability** (transfers, stock moves, and in-stock vs out-of-stock storable products), **CRM Opportunities & Pipeline**, and **Projects & Task Execution**.
-3. **Demonstrate Instant Bilingual Switching (`العربية | English`):**
-   - Click **`English`** in the top-right header switcher: the entire interface flips instantaneously to `dir="ltr"` under **Al-Nafitha Technology**, re-rendering Chart.js legends/axes, KPI cards, alerts, and readiness tables in English without losing active filters.
-   - Click **`العربية`** to return to RTL Arabic.
-4. **Interactive Filtering, Drilldown & Reset:**
-   - Filter by **Period** (`آخر 30 يوماً` / `Last 30 Days`) or **Operational Source** (`sale.order`): observe that KPIs become directly clickable and `Completion Rate` switches honestly to `Not Reliable` when filtering by a single status.
-   - Click any workflow stage row or alert **`فحص السجلات` / `Inspect`** button to drill down directly into the matching Odoo list view, then use the browser/Odoo breadcrumb to return with filters preserved.
-   - Click **`إعادة الضبط` / `Reset`** to restore all filters cleanly.
-5. **Demonstrate Access Governance:**
-   - Sign in as an ordinary internal employee (`demo` / `demo`) who lacks the *Dashboard Viewer* role and navigate to `/odoo/ceo-dashboard`: confirm that all executive telemetry is blocked behind the **صلاحية وصول مقيدة / Restricted Access** screen.
+**Status:** Planned. Publish a link after the video is produced, reviewed, and uploaded.
+
+| Time | Screen recording |
+| --- | --- |
+| 0–10 s | Open Arabic dashboard and keep the training-data notice legible. |
+| 10–28 s | Sweep across the six KPIs and five sectors. |
+| 28–48 s | Filter to Sales Orders, show the chart update, then reset. |
+| 48–65 s | Show alerts, departments, and source readiness. |
+| 65–80 s | Switch to English, show the mobile layout, and end on the developer credit. |
+
+Place a linked thumbnail directly below the README's live-demo link. Use a 1280 × 720, 16:9 JPG or PNG based on an actual dashboard still. Preserve the Arabic dashboard title, demo-data notice, and recognizable KPIs. Use a short label such as **جولة في اللوحة التنفيذية** and alt text that identifies it as a product walkthrough. Keep business records, account details, and operator controls out of the recording and thumbnail.

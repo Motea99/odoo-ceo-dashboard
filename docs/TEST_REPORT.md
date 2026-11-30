@@ -1,8 +1,8 @@
-# Runtime Verification & Test Report
+# Test and verification report
 
-## 1. Execution Environment (`VERIFIED`)
+## Arena-local authenticated addon evidence
 
-All tests and browser verifications documented below were **actually executed** against a live Odoo Community 20.0 runtime:
+Historical Arena checks ran against this Odoo Community 20.0 runtime.
 
 - **Odoo Core:** Odoo Community `20.0` (`abf4e22f0549e7800928549179f5dc30c4dd0a13`)
 - **Python:** CPython `3.12.8`
@@ -11,7 +11,7 @@ All tests and browser verifications documented below were **actually executed** 
 
 ---
 
-## 2. Executed Test Matrix & Results
+### Historical test matrix
 
 | Verification Area | Command / Method Executed | Target Database(s) | Status | Result Summary |
 |---|---|---|---|---|
@@ -22,13 +22,13 @@ All tests and browser verifications documented below were **actually executed** 
 | Owl 3 `WebSuite` Unit Tests | `WebSuite.test_unit_desktop` & `MobileWebSuite.test_unit_mobile` | `ceo_dashboard_autotest`, `ceo_synthetic_showcase` | `TESTED` / `VERIFIED` | `0 failed, 0 error(s)`. |
 | Live Browser Scenario A1: Bare Empty DB | Playwright + Chromium (`?debug=assets`) | `ceo_dashboard_demo` | `TESTED` / `VERIFIED` | `dir="rtl"`, brand `شركة النافذة للتقنية`, `0` demo banner, `6/6` `not_installed` (`—`), `0` JS/Owl errors, `0` warnings (`01_bare_odoo_empty_state.png`). |
 | Live Browser Scenario A2: Installed Apps, Zero Records | Playwright + Chromium | `ceo_dashboard_zero_records` | `TESTED` / `VERIFIED` | `dir="rtl"`, `0` demo banner, `6/6` `no_records` (`لا توجد سجلات`), suppressed charts, `0` errors (`02_installed_apps_zero_records.png`). |
-| Live Browser Scenario B: Populated Showcase (AR RTL + EN LTR + Mobile) | Playwright + Chromium (`?debug=assets`) | `ceo_synthetic_showcase` | `TESTED` / `VERIFIED` | Demo warning banner visible in AR & EN; instant `العربية | English` switch (`rtl` <-> `ltr`); `2` Chart.js canvases; `5` sector cards; filter + `Reset` `<select>` sync (`all`); stage drilldown to `/odoo/ceo-dashboard/stock.picking` & back; `390px` mobile `mobileHorizontalOverflow=false`; `0` errors/warnings (`03`, `04`, `05`). |
-| Live Browser Scenario D: Unauthorized Internal User | Playwright + Chromium (`demo` / `demo`, `?debug=assets`) | `ceo_synthetic_showcase` | `TESTED` / `VERIFIED` | Renders `صلاحية وصول مقيدة — لوحة القيادة التنفيذية`, `0` leaked KPI cards, `0` console errors (`06_unauthorized_internal_user_denied.png`). |
-| Addon ZIP Integrity | Python `zipfile.testzip()` + SHA-256 parity check | `packages/odoo_ceo_dashboard.zip` | `TESTED` / `VERIFIED` | `118,821` bytes, `25` files, `0` `__pycache__`/`.pyc`, `100%` SHA-256 match, `CRC=OK`. |
+| Live Browser Scenario B: Populated Showcase (AR RTL + EN LTR + Mobile) | Playwright + Chromium (`?debug=assets`) | `ceo_synthetic_showcase` | `TESTED` / `VERIFIED` | Demo warning banner visible in AR & EN; instant `العربية \| English` switch (`rtl` <-> `ltr`); `2` Chart.js canvases; `5` sector cards; filter + `Reset` `<select>` sync (`all`); stage drilldown to `/odoo/ceo-dashboard/stock.picking` & back; `390px` mobile `mobileHorizontalOverflow=false`; `0` errors/warnings (`03`, `04`, `05`). |
+| Live Browser Scenario D: Unauthorized Internal User | Playwright + Chromium (restricted internal test user, `?debug=assets`) | `ceo_synthetic_showcase` | `TESTED` / `VERIFIED` | Renders `صلاحية وصول مقيدة — لوحة القيادة التنفيذية`, `0` leaked KPI cards, `0` console errors (`06_unauthorized_internal_user_denied.png`). |
+| Addon ZIP Integrity | Python `zipfile.testzip()` + SHA-256 parity check | `packages/odoo_ceo_dashboard.zip` | `TESTED` / `VERIFIED` | `119,069` bytes, `25` files, CRC checks passed, SHA-256 matches the approved digest, and all members match the tracked addon byte for byte. Reverified during RELEASE-001. |
 
 ---
 
-## 3. Independent ORM Numerical Cross-Verification (`ceo_synthetic_showcase`)
+### Independent ORM cross-checks on synthetic data
 
 Verified via `odoo-bin shell` against `My Company (San Francisco)` (`USD`):
 
@@ -40,7 +40,23 @@ Verified via `odoo-bin shell` against `My Company (San Francisco)` (`USD`):
 
 ---
 
-## 4. Items Not Executed / External Boundaries
+## Arena-local anonymous demo evidence
 
-- **External User Codespaces Container Inspection:** `NOT EXECUTED` (`NOT ACCESSIBLE FROM ARENA SANDBOX` — external `/workspaces/odoo-ceo-dashboard` container was never pushed to `origin`).
-- **Merge into `main` / Production Customer Server Rollout:** `NOT EXECUTED` (intentionally withheld per branch protection rules; all work remains on `arena/b6ab6e00-odoo-ceo-dashboard` with `main` untouched at `07baa6f`).
+| Record | Scope |
+| --- | --- |
+| [DEPLOY-002](../demo/verification/DEPLOY-002-VERIFICATION.md) and [DEPLOY-003](../demo/verification/DEPLOY-003-RELEASE-READINESS.md) | Historical local anonymous browser, read-only, security, cache, and synthetic-data verification. |
+| [DEPLOY-004](../demo/verification/DEPLOY-004-PORTABLE-DEPLOYMENT.md) | Isolated Arena database, local module tests, and portability checks. Full target provisioning remained unverified. |
+| [DEPLOY-018](../demo/verification/DEPLOY-018-TARGETED-FIXES.md) | Focused Arena tests for source access, ACL reconciliation, icons, and public footer. Target state was outside that run's scope. |
+
+## Codespaces public endpoint — RELEASE-001, 30 November 2026
+
+| Check | Observed result |
+| --- | --- |
+| Public page and English JSON payload | HTTP 200. Page cache policy included `no-store`. The Codespaces relay issued a forwarding cookie. No Odoo session cookie was observed in the page response. |
+| English payload coverage | Six KPIs, both chart structures, eight available sources, and all five operational sector highlights available in synthetic data. |
+| Desktop browser | Dashboard opened after the GitHub forwarded-port notice without authentication. Arabic RTL, English LTR, KPI cards, charts, departments, and readiness rendered. Selecting Sales Orders narrowed KPI coverage from five sources to one. Reset returned the source selector to all. |
+| Mobile browser | Headless Chromium emulated a 390 × 844 viewport. Arabic RTL, six KPIs, five sector cards, both chart canvases, and the demo notice were present. The dashboard and document measured 390 CSS pixels wide, with no horizontal overflow. No page or console errors were observed in this run. |
+| Desktop browser diagnostics | Cloud browser instrumentation produced extension metadata errors, so no blanket zero-console-error result is claimed for desktop. |
+| Evidence | [Current Codespaces screenshots](SCREENSHOTS.md#current-codespaces-anonymous-demo). |
+
+These were read-only public observations. The target's installed-module state, internal permissions, persistence, backup and restore, and post-expiry behavior were outside the current target check. Earlier Arena test results remain valid evidence for their recorded environments. No customer environment was tested. [Compatibility matrix](COMPATIBILITY.md)

@@ -1,27 +1,18 @@
-# Production Deployment & Governance Checklist
+# Deployment guide
 
-## 1. Pre-Deployment Checklist
+## Authenticated addon rollout
 
-- [x] Verify target server runs **Odoo Community 20.0**, **Python 3.12+**, and **PostgreSQL 16+**.
-- [x] Confirm production `odoo.conf` initializes/operates with `--without-demo` (or `without_demo = all`) so demonstration records are never loaded into production.
-- [x] Deploy `odoo_ceo_dashboard` (`20.0.2.0.0`) from `packages/odoo_ceo_dashboard.zip` or a tagged release commit after reviewing branch `arena/b6ab6e00-odoo-ceo-dashboard`.
-- [x] Run `python odoo-bin -c /etc/odoo/odoo.conf -d <PROD_DB> -i odoo_ceo_dashboard --without-demo --stop-after-init` (or `-u odoo_ceo_dashboard` when upgrading).
+This checklist is for a future customer rollout. Run it against the intended Odoo instance and record the results there. The [compatibility matrix](COMPATIBILITY.md) summarizes the environments already exercised.
 
----
+- [ ] Confirm the intended Odoo revision, Python and PostgreSQL versions, business apps, customizations, and company structure.
+- [ ] Verify the approved ZIP. Confirm a coordinated backup and a tested restore path for the database, filestore, and prior addon source.
+- [ ] Install or upgrade the standalone addon in staging with the [installation guide](INSTALLATION.md). Use a staging copy protected according to the site's data policy.
+- [ ] Compare sample KPIs to their source records for the same company, period, and permissions. Check app-not-installed, empty, and restricted states, and reconcile department attribution.
+- [ ] Verify the authorized viewer, ordinary internal user, restricted-company user, and app-restricted user. Review existing users for direct assignments after upgrade.
+- [ ] Have the technical owner approve the maintenance window, package, rollback point, and acceptance results before rolling out to the customer environment.
 
-## 2. Post-Deployment Security & User Provisioning
+## Anonymous Codespaces showcase
 
-1. **Verify Group Isolation:**
-   - Confirm in **Settings -> Users & Companies -> Groups** that `Internal User` (`base.group_user`) does **not** imply `Al-Nafitha Executive Dashboard / Dashboard Viewer`.
-2. **Assign Authorized Leadership Accounts Only:**
-   - Grant **Executive** or **Dashboard Viewer** strictly to the CEO and explicitly approved leadership personnel.
-   - Confirm each authorized viewer has the appropriate **Allowed Companies** and underlying module read groups (`Sales / User: All Documents`, `Purchase / User`, `Inventory / User`, `Project / User`, `CRM`, `Employees`) matching their governance scope.
-3. **Verify Banner Absence on Production:**
-   - Open `/odoo/ceo-dashboard` on the production database and confirm that **no** Demonstration / Training Data warning banner appears (confirming zero `demo=True` modules in production).
+The public link in the [README](../README.md) is the temporary forwarded Nginx endpoint. It serves synthetic fixtures from a separate showcase database. The dedicated demo setup keeps Odoo and PostgreSQL internal and uses the demonstration companion for anonymous, read-only views. **Never install the companion on a real company database.**
 
----
-
-## 3. Known Architectural Scope & Remaining Limitations
-
-- **Accounting / General Ledger P&L Not Assumed:** Odoo Community 20.0 does not bundle Enterprise Accounting reports (`account_reports`). Commercial revenue and procurement spend totals in `domain_highlights` are derived strictly from confirmed `sale.order` (`state='sale'`) and `purchase.order` (`state='purchase'`) documents converted to the active company currency rather than unverified journal approximations.
-- **Department Attribution Requires Linked `user_id` + `department_id`:** Operational records assigned to users without an HR employee record linked to an HR department are transparently reported under `unattributed_operations` rather than guessed.
+See the [demo operator runbook](../demo/README.md) for provisioning, controlled updates, and rollback. Review the [verification report](TEST_REPORT.md) for the current public endpoint checks and older Arena records. The Codespace, port forwarding, database, filestore, and activation window are managed by the operator. The repository's static screenshots remain available independently of Codespaces.

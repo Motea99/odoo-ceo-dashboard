@@ -2,7 +2,7 @@
 
 ## 1. Five-State Availability & Data Honesty Contract
 
-Every headline KPI, sector highlight card, chart, operational alert, activity feed, and department table evaluates data availability using five explicit states—never substituting `0` when data is absent or unreliable:
+The dashboard uses five explicit states to explain whether a metric can be calculated. A count of zero is distinct from an unavailable value.
 
 | State Code | Arabic Label | English Label | Meaning & Rendering Rule |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Aggregated across all active operational models (`crm.lead`, `project.task`, `sa
 | KPI Key | Arabic / English Title | Exact ORM Formula | Edge-Case Protection |
 |---|---|---|---|
 | `total_operations` | `إجمالي العمليات` / `Total Operations` | Sum of `search_count(active_scope)` across available operational models. | `None` if `0` operational models have records in scope. |
-| `completed_operations` | `العمليات المكتملة` / `Completed Operations` | `crm.lead` (`stage_id.is_won=True` or `probability>=100`) + `project.task` (`state='1_done'`) + `sale.order` (`state='sale'`) + `purchase.order` (`state='purchase'`) + `stock.picking` (`state='done'`). | Mutually exclusive NULL-safe partitioning. |
+| `completed_operations` | `العمليات المكتملة` / `Completed Operations` | `crm.lead` (`stage_id.is_won=True` or `probability>=100`) + `project.task` (`state='1_done'`) + `sale.order` (`state='sale'`) + `purchase.order` (`state='purchase'`) + `stock.picking` (`state='done'`). | Completed records are distinct from pending and in-progress records. Some upstream states may be outside those buckets. |
 | `in_progress_operations` | `قيد التنفيذ` / `In Progress` | Qualified open `crm.lead` (`stage_id!=False` & `10 < probability < 100`) + `project.task` (`01_in_progress`, `02_changes_requested`, `03_approved`) + `sale.order` (`sent`) + `purchase.order` (`sent`) + `stock.picking` (`assigned`). | Excludes won, draft/waiting, and cancelled records. |
 | `pending_operations` | `بانتظار الإجراء` / `Pending` | Early/unstaged `crm.lead` (`stage_id=False` or `probability<=10` or `probability=False`) + `project.task` (`04_waiting_normal`) + `sale.order` (`draft`) + `purchase.order` (`draft`, `to approve`) + `stock.picking` (`draft`, `waiting`, `confirmed`). | SQL NULL-safe on `stage_id` and `probability`. |
 | `delayed_operations` | `العمليات المتأخرة` / `Delayed Operations` | Open records past `date_deadline` (`crm.lead`, `project.task`), `validity_date` (`sale.order`), `date_order < today_start` or `date_planned < now` (`purchase.order`), or `date_deadline`/`scheduled_date < now` (`stock.picking`). | Returns `not_reliable` (`None`) if open records exist with `0` deadlines set. |
@@ -41,7 +41,14 @@ Aggregated across all active operational models (`crm.lead`, `project.task`, `sa
 
 ---
 
-## 4. Supporting Models (`Alerts`, `Recent Activities`, `Departments`)
+## 4. Scope, charts, and supporting data
+
+The headline total can include cancelled records. The completion-rate denominator excludes them. Delays are a subset of open operations and can overlap with pending or in-progress records. Source, date, and workflow filters apply according to the metric's data domain. Supporting panels have their own scopes. For example, inventory availability is derived from internal stock quants.
+
+- **Workflow Distribution and Operational Volume:** The charts aggregate the readable operational models by lifecycle status, with a stage breakdown where the model supplies one. The operational volume chart compares the available sources.
+- **Alerts:** The service evaluates operational deadlines, stock queues, pending purchase approvals, and activity follow-up where corresponding models and fields are accessible.
 
 - **Scheduled Activities (`mail.activity`):** Filtered via `_filter_accessible_company_activities` using batched per-model `search` on `(res_model, res_id)` so polymorphic activities attached to another company's documents or inaccessible models never leak across company or ACL boundaries.
 - **Department Performance (`hr.department` + `hr.employee` / `hr.employee.public`):** Resolves `hr.employee` when HR read ACL is held and automatically falls back to `hr.employee.public` for non-HR executive viewers. Attributes operational assignments only where `employee.user_id` maps to `employee.department_id`, reporting unattributed counts transparently.
+
+See the [technical architecture](ARCHITECTURE.md) and [compatibility guide](COMPATIBILITY.md) for access and environment boundaries.
