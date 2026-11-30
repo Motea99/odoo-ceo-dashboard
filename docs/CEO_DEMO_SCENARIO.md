@@ -17,7 +17,7 @@ For an internal, authenticated walkthrough, use a separately prepared training d
 
 ## Planned 60–90 second video
 
-**Status:** The [MP4 walkthrough](Odoo%20M%20Alsamawi.mp4) is linked from the [project README](../README.md). The table below preserves the suggested recording sequence.
+**Status:** The [MP4 walkthrough](https://raw.githubusercontent.com/Motea99/odoo-ceo-dashboard/refs/heads/arena/b6ab6e00-odoo-ceo-dashboard/docs/Odoo%20M%20Alsamawi.mp4) is linked from the [project README](../README.md). The table below preserves the suggested recording sequence.
 
 | Time | Screen recording |
 | --- | --- |
