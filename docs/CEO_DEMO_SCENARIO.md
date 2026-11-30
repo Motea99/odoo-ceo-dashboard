@@ -1,46 +1,32 @@
-# CEO Executive Demonstration Scenario (5-Minute Walkthrough)
+# CEO Demonstration & Executive Walkthrough Scenario
 
-This walkthrough demonstrates `odoo_ceo_dashboard` to a Chief Executive Officer or executive stakeholder, starting from the **exact current state** of `ceo_dashboard_demo` (base Odoo 20.0 with zero operational apps and zero records) and progressing to live operational intelligence — without ever introducing fake data.
+## 1. Preparing the Two Strict Environments
 
----
+Never mix clean operational databases with demonstration datasets:
 
-## Scene 1: Honest Baseline on an Unconfigured ERP (`0:00 – 1:30`)
-
-*(Reference visual: [`docs/screenshots/01_bare_odoo_empty_state.png`](screenshots/01_bare_odoo_empty_state.png))*
-
-1. **Open the App:** Log into Odoo 20.0 (`ceo_dashboard_demo`) and select **CEO Dashboard** from the Odoo Home Menu (`/odoo/ceo-dashboard`).
-2. **Executive Talking Point — Trust Before Vanity Metrics:**
-   - Point to the **Executive Header**: it immediately confirms the active company context, currency, UTC snapshot timestamp, and **`0 / 8 Sources Active`**.
-   - Point to the **Readiness Banner**: *"No Operational Applications Installed — Indicators are shown as unavailable rather than misleading zeros."*
-   - Point to the **6 KPI Cards** (`Total Operations`, `Completed`, `In Progress`, `Pending`, `Delayed`, `Completion Rate`): every card displays `— Not Installed` with an **App Not Installed** badge instead of `0` or `0.0%`. Explain why: *"In an executive briefing, '0 Delayed Operations' looks like operational perfection, while '0% Completion Rate' looks like operational failure. Refusing to show false zeros guarantees boardroom trust."*
-   - Scroll to **Charts, Alerts, Activities, and Department Performance**: all four panels explicitly explain why charts and tables are suppressed rather than rendering empty axes or placeholder bars.
-   - Inspect the **Data Source Readiness & ORM Discovery Matrix** at the bottom: all 8 target Odoo models (`crm.lead`, `project.task`, `sale.order`, `purchase.order`, `stock.picking`, `hr.employee`, `hr.department`, `mail.activity`) are audited in real time.
+1. **Clean Baseline (`ceo_dashboard_demo` — Production Readiness Proof):**
+   - Installed with `-i odoo_ceo_dashboard --without-demo`.
+   - Demonstrates how **شركة النافذة للتقنية / Al-Nafitha Technology** handles unconfigured or empty modules honestly (`التطبيق غير مثبت` / `لا توجد سجلات`) with **zero fabricated zeros** and **no** demo warning banner.
+2. **Executive Showcase (`ceo_synthetic_showcase` — Feature & Visualization Proof):**
+   - Installed in a separate database with `-i odoo_ceo_dashboard,crm,project,sale_management,purchase,stock,hr --with-demo`.
+   - Automatically displays the amber **تنبيه بيئة العرض التدريبية / Demonstration & Training Data Notice** banner at the top of the dashboard so stakeholders never mistake training records for live company performance.
 
 ---
 
-## Scene 2: Installing a Business Module Before Data Entry (`1:30 – 2:30`)
+## 2. Five-Minute Executive Walkthrough (`ceo_synthetic_showcase`)
 
-*(Reference visual: [`docs/screenshots/02_installed_apps_zero_records.png`](screenshots/02_installed_apps_zero_records.png))*
-
-1. Click **Open Odoo Apps** right from the readiness banner (visible to system administrators) and activate **Project** or **Sales** (with demo data **off**).
-2. Return to **CEO Dashboard** and click **Refresh Telemetry**.
-3. **Executive Talking Point — Schema Verification & Empty-Database Honesty:**
-   - In the **Data Source Readiness Matrix**, the newly installed module transitions automatically from `App Not Installed` to `No Records`, confirming `3/3 required fields` verified and providing a live **Open** button.
-   - KPI cards transition to `— No Records` (still never showing fake zeros!).
-
----
-
-## Scene 3: Live Operational Telemetry, Reliability Guards & Drill-Down (`2:30 – 5:00`)
-
-*(Reference visual: [`docs/screenshots/03_ceo_demo_populated_overview.png`](screenshots/03_ceo_demo_populated_overview.png))*
-
-Once real business operations begin (even a few real quotations, purchase orders awaiting approval, or project tasks):
-
-1. **Deadline Reliability Guard (`Not Reliable` State):**
-   - If open tasks exist without any deadline dates assigned, **Delayed Operations** honestly reports **`Not Reliable`** (*"Open records exist, but none have a deadline date populated"*) rather than falsely claiming `0` delays.
-2. **Live Executive KPIs & Charts:**
-   - As scheduled deadlines and workflow stages are used, all 6 KPI cards light up with verified ORM counts and true non-cancelled **Completion Rate (%)**.
-   - **Workflow & Stage Distribution** (Chart.js doughnut + clickable stage breakdown) and **Operations by Business Domain** (stacked bar chart) appear automatically.
-3. **Actionable Escalations & Direct Odoo Navigation:**
-   - In **Pending & Overdue Alerts**, click **Inspect** on *Purchase Orders Awaiting Approval* or *Delayed Project Tasks* to jump directly into the filtered Odoo 20.0 list/form view for immediate executive sign-off.
-   - Use the **Period**, **Lifecycle Status**, and **Operational Domain** filters at the top to slice operations by last 7/30/90 days or focus on a single business unit, and inspect **Department Operational Performance** once HR employees link operational users to departments.
+1. **Open `/odoo/ceo-dashboard` as an Authorized Executive:**
+   - Observe that the dashboard opens immediately in **Arabic (`dir="rtl"`)** under the **شركة النافذة للتقنية** header badge, displaying the active company (`My Company`), currency (`USD`), user pill, and verification timestamp.
+   - Point out the prominent **Demonstration Environment** warning banner confirming transparent governance over training data.
+2. **Review Headline Operational KPIs & Sector Highlights:**
+   - Inspect the 6 headline operational KPIs (`إجمالي العمليات`, `العمليات المكتملة`, `قيد التنفيذ`, `بانتظار الإجراء`, `العمليات المتأخرة`, `معدل الإنجاز`).
+   - Review the 5 commercial & operational sector cards right below: **Sales & Confirmed Revenue**, **Procurement & Purchases**, **Inventory, Movements & Availability** (transfers, stock moves, and in-stock vs out-of-stock storable products), **CRM Opportunities & Pipeline**, and **Projects & Task Execution**.
+3. **Demonstrate Instant Bilingual Switching (`العربية | English`):**
+   - Click **`English`** in the top-right header switcher: the entire interface flips instantaneously to `dir="ltr"` under **Al-Nafitha Technology**, re-rendering Chart.js legends/axes, KPI cards, alerts, and readiness tables in English without losing active filters.
+   - Click **`العربية`** to return to RTL Arabic.
+4. **Interactive Filtering, Drilldown & Reset:**
+   - Filter by **Period** (`آخر 30 يوماً` / `Last 30 Days`) or **Operational Source** (`sale.order`): observe that KPIs become directly clickable and `Completion Rate` switches honestly to `Not Reliable` when filtering by a single status.
+   - Click any workflow stage row or alert **`فحص السجلات` / `Inspect`** button to drill down directly into the matching Odoo list view, then use the browser/Odoo breadcrumb to return with filters preserved.
+   - Click **`إعادة الضبط` / `Reset`** to restore all filters cleanly.
+5. **Demonstrate Access Governance:**
+   - Sign in as an ordinary internal employee (`demo` / `demo`) who lacks the *Dashboard Viewer* role and navigate to `/odoo/ceo-dashboard`: confirm that all executive telemetry is blocked behind the **صلاحية وصول مقيدة / Restricted Access** screen.

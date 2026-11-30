@@ -1,4 +1,15 @@
 /odoo/
 /venv/
+/.venv/
+/filestore/
+node_modules/
 __pycache__/
 *.py[cod]
+*$py.class
+*.log
+*.dump
+*.sql
+*.bak
+.env
+.env.*
+.DS_Store

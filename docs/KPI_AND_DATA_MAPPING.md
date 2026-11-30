@@ -1,78 +1,47 @@
-# KPI Definitions & Data-Source Mapping Specification
+# KPI Definitions, Sector Highlights & ORM Data Mapping
 
-## 1. Core Integrity Principle & Five-State Availability Model
+## 1. Five-State Availability & Data Honesty Contract
 
-`odoo_ceo_dashboard` enforces a strict **Zero Synthetic Data** rule: it never generates dummy records, random KPI numbers, fabricated percentages, artificial chart series, or misleading zero values.
+Every headline KPI, sector highlight card, chart, operational alert, activity feed, and department table evaluates data availability using five explicit states—never substituting `0` when data is absent or unreliable:
 
-Every data source, KPI card, chart panel, alert feed, activity list, and department breakdown resolves to one of **five explicit availability states**:
-
-| State Code | UI Badge | Meaning & Trigger Condition | KPI Value Rendered |
-| :--- | :--- | :--- | :--- |
-| `not_installed` | **App Not Installed** | Required Odoo business module/model is not present in `self.env`. | `—` (*Not Installed*) |
-| `no_records` | **No Records** | Model is installed, readable, and schema-verified, but `0` records exist in the active company/filter scope. | `—` (*No Records*) |
-| `available` | **Available** | Verified real records exist, required fields are readable, and the metric is reliably calculated via Odoo ORM. | Exact ORM value |
-| `missing_fields` | **Missing Fields** | Records exist (`> 0`), but one or more required fields are absent on the model or restricted by field-level `groups`. | `—` (*Missing Fields*) |
-| `not_reliable` | **Not Reliable** | Model/records exist, but calculation is statistically or operationally unreliable/inapplicable (e.g., user lacks `read` ACL, open records have no deadline dates populated, all matching records are cancelled, single-status filter is active on a ratio KPI, or HR employees are not linked to operational `res.users`). | `—` (*Not Applicable*) |
+| State Code | Arabic Label | English Label | Meaning & Rendering Rule |
+|---|---|---|---|
+| `available` | `متاح وموثق` | `Available` | Model installed, readable, required fields accessible, `>= 1` record in scope, metric mathematically valid. |
+| `not_installed` | `التطبيق غير مثبت` | `App Not Installed` | Underlying Odoo business module is not installed in the current database (`value = None`, rendered as `—`). |
+| `no_records` | `لا توجد سجلات` | `No Records` | Module is installed and readable, but `0` records exist in the active company/filter scope (`value = None`, rendered as `—`). |
+| `missing_fields` | `حقول مطلوبة مفقودة` | `Missing Fields` | Records exist, but required fields are missing or restricted by field-level groups (`value = None`, rendered as `—`). |
+| `not_reliable` | `غير قابل للاحتساب` | `Not Reliable` | User lacks model read ACL, open records lack deadlines, or attribution link is absent (`value = None`, rendered as `—`). |
 
 ---
 
-## 2. Dynamic Data-Source Discovery Matrix (Odoo 20.0 Verified)
+## 2. Executive Headline KPIs (`payload['kpis']`)
 
-All queries use Odoo ORM (`search_count`, `_read_group`, `search_fetch`, `has_access`, `has_field_access`) and `odoo.fields.Domain` under the current user's security context and `self.env.companies` — **zero raw SQL** and **zero `sudo()`**.
+Aggregated across all active operational models (`crm.lead`, `project.task`, `sale.order`, `purchase.order`, `stock.picking`) within `self.env.companies` and the selected date/status/source filters:
 
-### A. Operational Workflow Sources
-
-| Odoo Model | Business App | Required Fields | Optional Enrichment Fields | Date Filter Field | Completed | In Progress | Pending | Cancelled | Delayed (Overdue Open Items) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `crm.lead` | CRM (`crm`) | `name`, `stage_id`, `probability`, `active`, `create_date` | `date_deadline`, `user_id`, `company_id`, `expected_revenue` | `create_date` | `stage_id.is_won = True` or `probability >= 100` | Open & `stage_id != False` & `10 < probability < 100` | Open & (`stage_id = False` or `probability <= 10`) | *(Archived lost leads excluded by `active=True`)* | Open & `date_deadline < today` |
-| `project.task` | Project (`project`) | `name`, `state`, `create_date` | `stage_id`, `date_deadline`, `user_ids`, `company_id` | `create_date` | `state = '1_done'` | `state in ('01_in_progress', '02_changes_requested', '03_approved')` | `state = '04_waiting_normal'` | `state = '1_canceled'` | Open & `date_deadline < now` |
-| `sale.order` | Sales (`sale`) | `name`, `state`, `date_order` | `validity_date`, `commitment_date`, `user_id`, `company_id`, `amount_total` | `date_order` | `state = 'sale'` *(Note: Odoo 20.0 replaced `'done'` with `locked` on `'sale'`)* | `state = 'sent'` | `state = 'draft'` | `state = 'cancel'` | Open (`draft`/`sent`) & `validity_date < today` |
-| `purchase.order` | Purchase (`purchase`) | `name`, `state`, `date_order` | `date_planned`, `date_approve`, `user_id`, `company_id`, `amount_total` | `date_order` | `state = 'purchase'` *(Odoo 20.0 confirmed PO state)* | `state = 'sent'` | `state in ('draft', 'to approve')` | `state = 'cancel'` | Open (`draft`/`sent`/`to approve`) & (`date_order < now` or `date_planned < now`) |
-| `stock.picking` | Inventory (`stock`) | `name`, `state`, `create_date` | `scheduled_date`, `date_deadline`, `date_done`, `user_id`, `company_id` | `scheduled_date` *(fallback `create_date`)* | `state = 'done'` | `state = 'assigned'` | `state in ('draft', 'waiting', 'confirmed')` | `state = 'cancel'` | Open & (`date_deadline < now` or `scheduled_date < now`) |
-
-### B. Supporting Workforce & Activity Sources
-
-| Odoo Model | Business App | Security / Fallback Handling | Dashboard Role |
-| :--- | :--- | :--- | :--- |
-| `hr.employee` | Employees (`hr`) | Checks `hr.employee.has_access('read')`; automatically falls back to `hr.employee.public` for non-HR internal users without `sudo()`. | Maps operational `user_id` / `user_ids` to `department_id` and counts active department headcount. |
-| `hr.department` | Employees (`hr`) | Readable by `base.group_user` (`ir.access` multi-company scoped). | Supplies verified department entities for Department Operational Performance. |
-| `mail.activity` | Discuss / Mail (`mail`) | Respects Odoo 20.0 `mail.activity` record access rules (`user_id = user.id` or `res_access_read = True`). | Powers Recent Operational Activities (scheduled & archived done items) and Overdue Activity Alerts. |
+| KPI Key | Arabic / English Title | Exact ORM Formula | Edge-Case Protection |
+|---|---|---|---|
+| `total_operations` | `إجمالي العمليات` / `Total Operations` | Sum of `search_count(active_scope)` across available operational models. | `None` if `0` operational models have records in scope. |
+| `completed_operations` | `العمليات المكتملة` / `Completed Operations` | `crm.lead` (`stage_id.is_won=True` or `probability>=100`) + `project.task` (`state='1_done'`) + `sale.order` (`state='sale'`) + `purchase.order` (`state='purchase'`) + `stock.picking` (`state='done'`). | Mutually exclusive NULL-safe partitioning. |
+| `in_progress_operations` | `قيد التنفيذ` / `In Progress` | Qualified open `crm.lead` (`stage_id!=False` & `10 < probability < 100`) + `project.task` (`01_in_progress`, `02_changes_requested`, `03_approved`) + `sale.order` (`sent`) + `purchase.order` (`sent`) + `stock.picking` (`assigned`). | Excludes won, draft/waiting, and cancelled records. |
+| `pending_operations` | `بانتظار الإجراء` / `Pending` | Early/unstaged `crm.lead` (`stage_id=False` or `probability<=10` or `probability=False`) + `project.task` (`04_waiting_normal`) + `sale.order` (`draft`) + `purchase.order` (`draft`, `to approve`) + `stock.picking` (`draft`, `waiting`, `confirmed`). | SQL NULL-safe on `stage_id` and `probability`. |
+| `delayed_operations` | `العمليات المتأخرة` / `Delayed Operations` | Open records past `date_deadline` (`crm.lead`, `project.task`), `validity_date` (`sale.order`), `date_order < today_start` or `date_planned < now` (`purchase.order`), or `date_deadline`/`scheduled_date < now` (`stock.picking`). | Returns `not_reliable` (`None`) if open records exist with `0` deadlines set. |
+| `completion_rate` | `معدل الإنجاز` / `Completion Rate` | `round((completed_ops / (total_ops - cancelled_ops)) * 100.0, 1)`. | Returns `not_reliable` (`None`) when filtering by a single status or when all records are cancelled. |
 
 ---
 
-## 3. Executive KPI Formulas
+## 3. Commercial, Inventory & Project Sector Highlights (`payload['domain_highlights']`)
 
-Let $\mathcal{S}$ be the set of operational workflow sources currently in state `available` for the selected company, date window, status, and module filter. If $\mathcal{S} = \emptyset$, all six KPIs inherit the aggregate unavailable state (`not_installed`, `no_records`, `missing_fields`, or `not_reliable`) with `value = None`.
-
-1. **Total Operations (`total_operations`)**
-   $$\text{Total Operations} = \sum_{s \in \mathcal{S}} \text{total}_s$$
-   Includes all accessible operational records matching the active scope (`completed + in_progress + pending + cancelled`).
-
-2. **Completed Operations (`completed_operations`)**
-   $$\text{Completed Operations} = \sum_{s \in \mathcal{S}} \text{completed}_s$$
-
-3. **In Progress (`in_progress_operations`)**
-   $$\text{In Progress} = \sum_{s \in \mathcal{S}} \text{in\_progress}_s$$
-
-4. **Pending (`pending_operations`)**
-   $$\text{Pending} = \sum_{s \in \mathcal{S}} \text{pending}_s$$
-
-5. **Delayed Operations (`delayed_operations`)**
-   - If no active source exposes a readable deadline field -> `missing_fields` (`value = None`).
-   - If open operations exist ($\text{open} > 0$) and **zero** open operations have a deadline date populated ($\text{scheduled\_open} = 0$) -> `not_reliable` (`value = None`), preventing a false `"0 Delayed"` signal when deadlines are unconfigured.
-   - Otherwise -> `available`:
-     $$\text{Delayed Operations} = \sum_{s \in \mathcal{S}} \text{delayed}_s$$
-
-6. **Completion Rate (`completion_rate`)**
-   - Let $\text{Evaluable} = \sum_{s \in \mathcal{S}} (\text{total}_s - \text{cancelled}_s)$.
-   - If a single-status filter is active (`status != 'all'`) or $\text{Evaluable} = 0$ (all matching records are cancelled) -> `not_reliable` (`value = None`).
-   - Otherwise -> `available`:
-     $$\text{Completion Rate (\%)} = \operatorname{round}\!\left(\frac{\text{Completed Operations}}{\text{Evaluable}} \times 100,\; 1\right)$$
+| Sector Key | Verified Odoo 20.0 Models | Verified Metrics & Currency Handling |
+|---|---|---|
+| `sales` | `sale.order` | Confirmed order total (`state='sale'`) grouped by `currency_id` via `_read_group` and converted to `env.company.currency_id` via `currency._convert`; confirmed order count; open quotation count & value (`draft`, `sent`). |
+| `purchases` | `purchase.order` | Confirmed purchase spend (`state='purchase'`) grouped by `currency_id` and converted to `env.company.currency_id`; confirmed PO count; open RFQ count (`draft`, `sent`); awaiting-approval count (`to approve`). |
+| `inventory` | `stock.picking`, `stock.move`, `product.product`, `stock.quant` | Total transfer orders, done vs ready (`assigned`) transfers; `stock.move` completed (`done`) vs open movements (compatible with Odoo 20.0 schema where `stock.move.name` was removed); storable products (`is_storable=True`) in-stock (`stock.quant` net internal `location_id.usage='internal'` `quantity > 0`) vs out-of-stock. |
+| `crm` | `crm.lead`, `crm.stage` | Expected open pipeline revenue (`expected_revenue` grouped by `company_currency` converted to `env.company.currency_id`), open pipeline count, won opportunity count. |
+| `projects` | `project.project`, `project.task` | Active projects count, total tasks, tasks done (`1_done`) vs open, overdue open tasks (`date_deadline < now`). |
 
 ---
 
-## 4. Conditional Sections
+## 4. Supporting Models (`Alerts`, `Recent Activities`, `Departments`)
 
-- **Workflow & Stage Distribution Chart / Domain Volume Chart:** Rendered via Odoo 20.0 `useChart` (`Chart.js`) **only** when `state == 'available'`. Suppressed with an explicit diagnostic panel otherwise.
-- **Pending & Overdue Alerts:** Evaluates overdue `mail.activity` items, delayed open operational records per module, `purchase.order` records in `'to approve'`, `project.task` records in `'02_changes_requested'`, and `stock.picking` transfers waiting on availability (`'waiting'`, `'confirmed'`).
-- **Department Operational Performance:** Displayed **only** when `hr.department`, `hr.employee` (or `hr.employee.public`), and at least one operational model are installed, populated, and at least one operational record's assignee (`user_id` / `user_ids`) maps to an employee with a populated `department_id`. Unassigned/unmapped operations are disclosed explicitly rather than fabricated or hidden.
+- **Scheduled Activities (`mail.activity`):** Filtered via `_filter_accessible_company_activities` using batched per-model `search` on `(res_model, res_id)` so polymorphic activities attached to another company's documents or inaccessible models never leak across company or ACL boundaries.
+- **Department Performance (`hr.department` + `hr.employee` / `hr.employee.public`):** Resolves `hr.employee` when HR read ACL is held and automatically falls back to `hr.employee.public` for non-HR executive viewers. Attributes operational assignments only where `employee.user_id` maps to `employee.department_id`, reporting unattributed counts transparently.

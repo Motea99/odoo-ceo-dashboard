@@ -1,94 +1,73 @@
-# Installation & Deployment Guide (`odoo_ceo_dashboard`)
+# Installation, Upgrade & Environment Guide
 
-Target Platform: **Odoo Community 20.0** (Python >= 3.12, PostgreSQL >= 16).
+## 1. System Requirements
 
-`odoo_ceo_dashboard` is a standalone Odoo 20.0 application whose only manifest dependency is `web` (`base` is implied automatically). It requires **no optional business modules** (`crm`, `project`, `sale`, `purchase`, `stock`, `hr`, `mail`) to install cleanly on a fresh database.
+- **Odoo Version:** Odoo Community `20.0`
+- **Python Version:** Python `3.12+`
+- **Database:** PostgreSQL `16+`
+- **Required Odoo Dependency:** `web` (`base` implied)
+- **Optional Business Modules (Auto-Discovered Dynamically):**
+  `crm`, `project`, `sale` / `sale_management`, `purchase`, `stock`, `hr`, `mail`
 
 ---
 
-## Option A: Install in the Existing GitHub Codespaces Environment
+## 2. Installing from Repository Checkout or ZIP Package
 
-This repository already places `odoo_ceo_dashboard/` at the repository root (`/workspaces/odoo-ceo-dashboard/odoo_ceo_dashboard`).
-
-### 1. Pull the Feature Branch in Codespaces
-
+### Option A: Add Repository Root to `--addons-path`
 ```bash
-cd /workspaces/odoo-ceo-dashboard
-git fetch origin
-git checkout arena/b6ab6e00-odoo-ceo-dashboard
-```
-
-### 2. Verify `addons_path` Includes `/workspaces/odoo-ceo-dashboard`
-
-Check `~/.config/odoo-ceo/odoo.conf` without overwriting existing credentials or database settings:
-
-```bash
-grep "^addons_path" ~/.config/odoo-ceo/odoo.conf
-```
-
-Ensure `/workspaces/odoo-ceo-dashboard` is listed alongside `/workspaces/odoo-ceo-dashboard/odoo/addons`, for example:
-
-```ini
-addons_path = /workspaces/odoo-ceo-dashboard/odoo/addons,/workspaces/odoo-ceo-dashboard
-```
-
-*(Alternatively, pass `--addons-path=/workspaces/odoo-ceo-dashboard/odoo/addons,/workspaces/odoo-ceo-dashboard` on the CLI without modifying `~/.config/odoo-ceo/odoo.conf` at all.)*
-
-### 3. Install the Addon into `ceo_dashboard_demo`
-
-Stop any running `odoo-bin` process on port `8069`, install `odoo_ceo_dashboard`, and start Odoo:
-
-```bash
-/workspaces/odoo-ceo-dashboard/venv/bin/python \
-  /workspaces/odoo-ceo-dashboard/odoo/odoo-bin \
-  -c ~/.config/odoo-ceo/odoo.conf \
-  --addons-path=/workspaces/odoo-ceo-dashboard/odoo/addons,/workspaces/odoo-ceo-dashboard \
+python odoo-bin \
+  -c odoo.conf \
+  --addons-path=/path/to/odoo/addons,/path/to/odoo-ceo-dashboard \
   -d ceo_dashboard_demo \
   -i odoo_ceo_dashboard \
+  --without-demo \
   --stop-after-init
 ```
 
-Then start the Odoo server normally:
-
+### Option B: Extract Distributable ZIP (`packages/odoo_ceo_dashboard.zip`)
 ```bash
-/workspaces/odoo-ceo-dashboard/venv/bin/python \
-  /workspaces/odoo-ceo-dashboard/odoo/odoo-bin \
-  -c ~/.config/odoo-ceo/odoo.conf \
-  --addons-path=/workspaces/odoo-ceo-dashboard/odoo/addons,/workspaces/odoo-ceo-dashboard \
-  -d ceo_dashboard_demo
-```
-
-### 4. Open the Dashboard
-
-1. Log into Odoo at `http://localhost:8069` (or your forwarded Codespaces port `8069` URL).
-2. Open the **Home Menu** (top-left apps switcher) and click **CEO Dashboard** (or navigate directly to `/odoo/ceo-dashboard`).
-
----
-
-## Option B: Install from the Deliverable ZIP Package
-
-Archive path: [`packages/odoo_ceo_dashboard.zip`](../packages/odoo_ceo_dashboard.zip)
-
-1. Extract `packages/odoo_ceo_dashboard.zip` into any directory listed in your Odoo 20.0 `addons_path`:
-   ```bash
-   unzip packages/odoo_ceo_dashboard.zip -d /path/to/custom-addons/
-   ```
-2. Restart Odoo 20.0, enable **Developer Mode**, go to **Apps -> Update Apps List**, search for **CEO Executive Dashboard** (`odoo_ceo_dashboard`), and click **Activate**.
-
----
-
-## Running the Automated Test Suite in Codespaces
-
-To execute the included Odoo 20.0 `TransactionCase` and `HttpCase` test suite (`odoo_ceo_dashboard/tests/test_ceo_dashboard.py`) against an isolated test database (preserving `ceo_dashboard_demo` untouched):
-
-```bash
-/workspaces/odoo-ceo-dashboard/venv/bin/python \
-  /workspaces/odoo-ceo-dashboard/odoo/odoo-bin \
-  -c ~/.config/odoo-ceo/odoo.conf \
-  --addons-path=/workspaces/odoo-ceo-dashboard/odoo/addons,/workspaces/odoo-ceo-dashboard \
-  -d ceo_dashboard_autotest \
+unzip packages/odoo_ceo_dashboard.zip -d /path/to/custom-addons/
+python odoo-bin \
+  -c odoo.conf \
+  --addons-path=/path/to/odoo/addons,/path/to/custom-addons \
+  -d ceo_dashboard_demo \
   -i odoo_ceo_dashboard \
-  --test-enable \
-  --test-tags /odoo_ceo_dashboard \
+  --without-demo \
   --stop-after-init
 ```
+
+---
+
+## 3. Upgrading an Existing Installation (`20.0.1.0.0` -> `20.0.2.0.0`)
+
+```bash
+python odoo-bin \
+  -c odoo.conf \
+  -d ceo_dashboard_demo \
+  -u odoo_ceo_dashboard \
+  --stop-after-init
+```
+
+During upgrade, `migrations/20.0.2.0.0/post-migrate.py` and `security/odoo_ceo_dashboard_security.xml` automatically:
+1. Activate the Arabic language pack (`ar_001`) in `res.lang` if inactive.
+2. Unlink `odoo_ceo_dashboard_group_viewer` from `base.group_user.implied_ids` so ordinary internal employees no longer inherit executive dashboard access automatically.
+
+---
+
+## 4. Granting User Access After Installation
+
+By design, only `Administrator` (`base.user_admin`) and `__system__` (`base.user_root`) are pre-assigned to the **Executive** role. To authorize a CEO or executive viewer:
+
+1. Navigate to **Settings -> Users & Companies -> Users**.
+2. Open the target internal user.
+3. Under **Productivity -> Al-Nafitha Executive Dashboard**, select either:
+   - **Dashboard Viewer** (authorized read-only access to the dashboard), or
+   - **Executive** (leadership role, implies *Dashboard Viewer*).
+4. Ensure the user also holds the standard Odoo application groups (`Sales`, `Purchase`, `Inventory`, `Project`, `CRM`, `Employees`) and **Allowed Companies** for the business sectors they are authorized to monitor.
+
+---
+
+## 5. Strict Database Separation Policy
+
+- **Production / Clean Database (`ceo_dashboard_demo`):** Always initialize with `--without-demo`. Never load fabricated or synthetic records into a production or clean baseline database.
+- **Demonstration / Showcase Database (`ceo_synthetic_showcase`):** If you create a separate showcase database with `--with-demo` to preview populated charts and alerts, keep it in a strictly separate PostgreSQL database named `ceo_synthetic_showcase`. The dashboard automatically detects demonstration data and displays a prominent non-production warning banner at the top of the screen.

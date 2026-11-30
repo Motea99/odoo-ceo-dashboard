@@ -1,26 +1,31 @@
-=======================
-CEO Executive Dashboard
-=======================
+===================================================================
+شركة النافذة للتقنية | Al-Nafitha CEO Monitoring Dashboard (v20.0)
+===================================================================
 
-A standalone executive operations dashboard for **Odoo Community 20.0**
-(``odoo_ceo_dashboard``).
+A standalone bilingual executive monitoring dashboard addon
+(``odoo_ceo_dashboard`` ``20.0.2.0.0``) built for **Odoo Community 20.0**
+under the independent identity of **شركة النافذة للتقنية / Al-Nafitha Technology**.
 
-Features
-========
+Key Capabilities
+================
 
-* **Dynamic Data-Source Discovery:** Automatically inspects whether ``crm.lead``,
-  ``project.task``, ``sale.order``, ``purchase.order``, ``stock.picking``,
-  ``hr.employee``, ``hr.department``, and ``mail.activity`` are installed,
-  accessible, schema-complete, and populated.
-* **Five-State Honest Telemetry:** Explicitly distinguishes between:
-
-  1. Business application or model not installed (``not_installed``)
-  2. Model installed but no records available (``no_records``)
-  3. Records available and KPI reliably calculated (``available``)
-  4. Records available but required fields missing or restricted (``missing_fields``)
-  5. KPI calculation not reliable or not applicable (``not_reliable``)
-
-* **Zero Synthetic Data:** Never displays dummy records, invented department
-  percentages, artificial charts, or misleading zero KPIs.
-* **Strict Odoo ORM & Security:** Respects ``ir.access`` rules, field-level
-  security groups, and multi-company context without raw SQL or ``sudo()``.
+* **Independent Bilingual Identity (Arabic Default + English Support):**
+  Opens in Arabic (``dir="rtl"``) by default with bundled ``Tajawal`` typography
+  and an instant in-dashboard ``العربية | English`` switcher that toggles layout
+  direction (RTL/LTR), Chart.js axes/legends, and server-side telemetry labels.
+* **Strict Executive Access Governance:**
+  Dashboard access is restricted to explicitly assigned ``Dashboard Viewer`` and
+  ``Executive`` groups — **never** automatically granted to every internal
+  ``base.group_user`` employee. Enforced at menu visibility, Owl client action,
+  and backend ORM ``AccessError`` layers with zero ``sudo()`` and zero raw SQL.
+* **Dynamic ORM Data-Source & Sector Discovery:**
+  Automatically inspects ``crm.lead``, ``project.task``, ``project.project``,
+  ``sale.order``, ``purchase.order``, ``stock.picking``, ``stock.move``,
+  ``product.product``, ``stock.quant``, ``hr.employee`` (with
+  ``hr.employee.public`` fallback), ``hr.department``, and ``mail.activity``
+  while keeping ``depends: ['web']``.
+* **Five-State Honest Telemetry & Demonstration Safeguard:**
+  Distinguishes ``not_installed``, ``no_records``, ``available``,
+  ``missing_fields``, and ``not_reliable`` (``value = None``, never fabricated
+  zeros), and displays an unmistakable warning banner whenever demonstration or
+  training data is detected in the active database.
