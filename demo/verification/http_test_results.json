@@ -1,0 +1,398 @@
+{
+  "task": "DEPLOY-002",
+  "proxy": "http://127.0.0.1:8080",
+  "clean_database_probe": "http://127.0.0.1:8078",
+  "functional_test_count": 10,
+  "security_test_count": 12,
+  "passed": 22,
+  "failed": 0,
+  "results": [
+    {
+      "name": "F01 Anonymous public page",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "status": 200,
+        "bytes": 1121
+      }
+    },
+    {
+      "name": "F02 Arabic page language selector",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "status": 200,
+        "lang": "ar"
+      }
+    },
+    {
+      "name": "F03 English page language selector",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "status": 200,
+        "lang": "en"
+      }
+    },
+    {
+      "name": "F04 Arabic synthetic telemetry payload",
+      "status": "PASS",
+      "seconds": 0.002,
+      "details": {
+        "status": 200,
+        "direction": "rtl",
+        "kpis": 6
+      }
+    },
+    {
+      "name": "F05 English synthetic telemetry payload",
+      "status": "PASS",
+      "seconds": 0.001,
+      "details": {
+        "status": 200,
+        "direction": "ltr"
+      }
+    },
+    {
+      "name": "F06 Allowed dashboard filter combination",
+      "status": "PASS",
+      "seconds": 0.001,
+      "details": {
+        "status": 200,
+        "filters": {
+          "lang": "ar",
+          "date_range": "7d",
+          "date_from": "",
+          "date_to": "",
+          "status": "delayed",
+          "source": "crm.lead",
+          "resolved_from": "2026-11-24",
+          "resolved_to": "2026-11-30"
+        }
+      }
+    },
+    {
+      "name": "F07 Custom date-range filters",
+      "status": "PASS",
+      "seconds": 0.001,
+      "details": {
+        "status": 200,
+        "from": "2026-11-01",
+        "to": "2026-11-29"
+      }
+    },
+    {
+      "name": "F08 GET/HEAD monitoring compatibility",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "page_head": 200,
+        "api_head": 200,
+        "bodies_empty": true
+      }
+    },
+    {
+      "name": "F09 Allowlisted compiled assets and Tajawal font",
+      "status": "PASS",
+      "seconds": 0.001,
+      "details": {
+        "css_bytes": 302375,
+        "js_bytes": 578253,
+        "font_bytes": 8944
+      }
+    },
+    {
+      "name": "F10 Root convenience redirect",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "status": 302,
+        "location": "http://127.0.0.1:8080/ceo-demo"
+      }
+    },
+    {
+      "name": "S01 No session-cookie issuance",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "page_cookie": null,
+        "api_cookie": null
+      }
+    },
+    {
+      "name": "S02 Hardened anti-cache, CSP and response headers",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "headers_verified": [
+          "Cache-Control",
+          "Pragma",
+          "Referrer-Policy",
+          "X-Robots-Tag",
+          "X-Content-Type-Options",
+          "X-Frame-Options",
+          "Permissions-Policy",
+          "Content-Security-Policy"
+        ],
+        "cache_control": "no-store, no-cache, must-revalidate, max-age=0"
+      }
+    },
+    {
+      "name": "S03 Alternative database selection blocked",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "selectors": {
+          "db=postgres": 403,
+          "db=ceo_synthetic_showcase": 403,
+          "db=ceo_clean_isolation_check": 403,
+          "Db=postgres": 403
+        }
+      }
+    },
+    {
+      "name": "S04 Non-read HTTP methods denied",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "methods": {
+          "POST": 405,
+          "PUT": 405,
+          "DELETE": 405,
+          "PATCH": 405
+        }
+      }
+    },
+    {
+      "name": "S05 Back-office and RPC routes default-denied",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "paths": {
+          "/web/login": 404,
+          "/web/database/selector": 404,
+          "/odoo/ceo-dashboard": 404,
+          "/jsonrpc": 404,
+          "/xmlrpc/2/common": 404,
+          "/websocket": 404,
+          "/admin": 404
+        }
+      }
+    },
+    {
+      "name": "S06 Non-demo assets and source modules default-denied",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "paths": {
+          "/web/assets/abc/web.assets_backend.min.js": 404,
+          "/web/assets/abc/web.assets_web.min.css": 404,
+          "/web/assets/abc/odoo_ceo_dashboard.assets_backend.min.css": 404,
+          "/odoo_ceo_dashboard/static/src/fonts/other.woff2": 404,
+          "/web/static/src/session.js": 404
+        }
+      }
+    },
+    {
+      "name": "S07 Unknown/forged API filters rejected",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "queries": {
+          "hacker=1": 400,
+          "allowed_company_ids=2": 400,
+          "uid=1": 400,
+          "context=%7B%22uid%22%3A1%7D": 400
+        }
+      }
+    },
+    {
+      "name": "S08 Duplicate, invalid and out-of-bounds filters rejected",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "cases": {
+          "/ceo-demo/api/payload?lang=ar&lang=en": 400,
+          "/ceo-demo/api/payload?lang=fr": 400,
+          "/ceo-demo/api/payload?date_range=999d": 400,
+          "/ceo-demo/api/payload?status=superuser": 400,
+          "/ceo-demo/api/payload?source=res.users": 400,
+          "/ceo-demo/api/payload?date_range=custom&date_from=2026-13-40": 400,
+          "/ceo-demo?lang=ar&lang=en": 400,
+          "/ceo-demo?lang=fr": 400
+        }
+      }
+    },
+    {
+      "name": "S09 Query and individual filter length bounds",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "cases": {
+          "query_over_256": 400,
+          "filter_over_64": 400
+        }
+      }
+    },
+    {
+      "name": "S10 Recursive public payload allowlist",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "status": 200,
+        "issues": []
+      }
+    },
+    {
+      "name": "S11 Clean-database HTTP and DB-filter isolation",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "clean_page": 404,
+        "cross_db_switch": 404,
+        "installed_module_count": 16,
+        "dashboard_modules": []
+      }
+    },
+    {
+      "name": "S12 Anonymous read-only requests do not mutate showcase data",
+      "status": "PASS",
+      "seconds": 0.0,
+      "details": {
+        "unchanged": true,
+        "snapshot": {
+          "crm_lead": 44,
+          "project_task": 93,
+          "sale_order": 26,
+          "purchase_order": 17,
+          "stock_picking": 84,
+          "mail_activity": 50,
+          "res_partner": 66,
+          "companies": [
+            [
+              1,
+              "My Company (San Francisco)",
+              true
+            ],
+            [
+              2,
+              "My US Company",
+              true
+            ],
+            [
+              3,
+              "My Company (Chicago)",
+              true
+            ]
+          ],
+          "expiration": [
+            [
+              "ceo_public_demo.deployed_at",
+              "2026-11-30 10:23:12"
+            ],
+            [
+              "ceo_public_demo.enabled",
+              "1"
+            ],
+            [
+              "ceo_public_demo.expires_at",
+              "2026-12-10 10:23:12"
+            ],
+            [
+              "ceo_public_demo.ttl_days",
+              "10"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "snapshot_before": {
+    "crm_lead": 44,
+    "project_task": 93,
+    "sale_order": 26,
+    "purchase_order": 17,
+    "stock_picking": 84,
+    "mail_activity": 50,
+    "res_partner": 66,
+    "companies": [
+      [
+        1,
+        "My Company (San Francisco)",
+        true
+      ],
+      [
+        2,
+        "My US Company",
+        true
+      ],
+      [
+        3,
+        "My Company (Chicago)",
+        true
+      ]
+    ],
+    "expiration": [
+      [
+        "ceo_public_demo.deployed_at",
+        "2026-11-30 10:23:12"
+      ],
+      [
+        "ceo_public_demo.enabled",
+        "1"
+      ],
+      [
+        "ceo_public_demo.expires_at",
+        "2026-12-10 10:23:12"
+      ],
+      [
+        "ceo_public_demo.ttl_days",
+        "10"
+      ]
+    ]
+  },
+  "snapshot_after": {
+    "crm_lead": 44,
+    "project_task": 93,
+    "sale_order": 26,
+    "purchase_order": 17,
+    "stock_picking": 84,
+    "mail_activity": 50,
+    "res_partner": 66,
+    "companies": [
+      [
+        1,
+        "My Company (San Francisco)",
+        true
+      ],
+      [
+        2,
+        "My US Company",
+        true
+      ],
+      [
+        3,
+        "My Company (Chicago)",
+        true
+      ]
+    ],
+    "expiration": [
+      [
+        "ceo_public_demo.deployed_at",
+        "2026-11-30 10:23:12"
+      ],
+      [
+        "ceo_public_demo.enabled",
+        "1"
+      ],
+      [
+        "ceo_public_demo.expires_at",
+        "2026-12-10 10:23:12"
+      ],
+      [
+        "ceo_public_demo.ttl_days",
+        "10"
+      ]
+    ]
+  }
+}

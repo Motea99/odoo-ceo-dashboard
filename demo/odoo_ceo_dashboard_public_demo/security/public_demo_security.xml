@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Dedicated read-only security group for the non-interactive public showcase
+        service account. Never implied by base.group_user or base.group_public.
+    -->
+    <record id="group_public_demo_readonly_service" model="res.groups">
+        <field name="name">Public Showcase Read-Only Service Identity</field>
+        <field name="sequence">90</field>
+        <field name="privilege_id" ref="odoo_ceo_dashboard.res_groups_privilege_ceo_dashboard"/>
+        <field name="comment">Read-only model access strictly for the isolated ceo_synthetic_showcase public demonstration service user. Write, create, and unlink operations are denied.</field>
+    </record>
+
+    <function model="ceo.public.demo.service" name="_initialize_public_demo_environment"/>
+</odoo>

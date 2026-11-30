@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="public_demo_page" name="Al-Nafitha CEO Dashboard — Public Read-Only Showcase">
+        &lt;!DOCTYPE html&gt;
+        <html lang="ar" dir="rtl">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <meta name="robots" content="noindex, nofollow, noarchive, nosnippet"/>
+                <meta name="referrer" content="no-referrer"/>
+                <title>شركة النافذة للتقنية — لوحة متابعة الأداء التنفيذي (نسخة عرض للقراءة فقط)</title>
+                <link rel="icon" type="image/png" href="/odoo_ceo_dashboard/static/description/icon.png"/>
+                <t t-call-assets="odoo_ceo_dashboard_public_demo.assets_public_demo" t-js="false"/>
+                <t t-call-assets="odoo_ceo_dashboard_public_demo.assets_public_demo" t-css="false"/>
+            </head>
+            <body class="o_ceo_public_demo_body">
+                <div id="ceo_public_demo_root"
+                     class="o_ceo_public_demo_root"
+                     t-att-data-initial-lang="initial_lang or ''"/>
+            </body>
+        </html>
+    </template>
+</odoo>

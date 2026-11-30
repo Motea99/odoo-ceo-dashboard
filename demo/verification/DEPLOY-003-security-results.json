@@ -1,0 +1,150 @@
+{
+  "task": "DEPLOY-003",
+  "runtime": "Odoo 20.0; no --dev=replica; production Odoo db_replica_host configuration; Nginx 127.0.0.1:8080",
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "name": "TTL configuration and deployment-relative 10-day expiry",
+      "status": "PASS",
+      "details": {
+        "enabled": "1",
+        "ttl_days": "10",
+        "deployed_at_utc": "2026-11-30T10:23:12+00:00",
+        "expires_at_utc": "2026-12-10T10:23:12+00:00",
+        "exact_duration_days": 10.0,
+        "not_yet_expired": true
+      }
+    },
+    {
+      "name": "Strict recursive output-field allowlist and synthetic company identity",
+      "status": "PASS",
+      "details": {
+        "schema_nodes_checked": 26,
+        "unexpected_fields": [],
+        "company": "Synthetic Showcase Company (Demo)",
+        "demo_marker": true,
+        "system_user": false,
+        "navigation_actions_disabled": true
+      }
+    },
+    {
+      "name": "Public payload contains no credentials, tokens, emails or session material",
+      "status": "PASS",
+      "details": {
+        "email_patterns": 0,
+        "token_patterns": 0,
+        "sensitive_keys": [],
+        "set_cookie": null
+      }
+    },
+    {
+      "name": "Showcase company fixture provenance",
+      "status": "PASS",
+      "details": {
+        "company_row_count": 3,
+        "matched_standard_odoo_20_demo_fixture_names": true,
+        "fixture_paths": [
+          "odoo/addons/stock/data/stock_demo.xml",
+          "odoo/addons/l10n_us/demo/demo_company.xml"
+        ],
+        "public_api_company_label": "Synthetic Showcase Company (Demo)",
+        "operational_rows": {
+          "crm_lead": 44,
+          "project_task": 93,
+          "sale_order": 26,
+          "purchase_order": 17,
+          "stock_picking": 84,
+          "mail_activity": 50,
+          "res_partner": 66
+        }
+      }
+    },
+    {
+      "name": "No-store and response security headers",
+      "status": "PASS",
+      "details": {
+        "page_status": 200,
+        "cache_control": "no-store, no-cache, must-revalidate, max-age=0",
+        "set_cookie": null,
+        "headers_checked": [
+          "cache-control",
+          "pragma",
+          "referrer-policy",
+          "x-robots-tag",
+          "x-content-type-options",
+          "x-frame-options",
+          "permissions-policy",
+          "content-security-policy"
+        ]
+      }
+    },
+    {
+      "name": "Unauthorized and invalid query filters rejected",
+      "status": "PASS",
+      "details": {
+        "forged_company_scope": 400,
+        "unauthorized_source": 400,
+        "invalid_status": 400,
+        "duplicate_language": 400,
+        "bad_custom_date": 400
+      }
+    },
+    {
+      "name": "Nginx blocks administration, RPC, database management and cross-database access",
+      "status": "PASS",
+      "details": {
+        "alternate_database": 403,
+        "other_database": 403,
+        "login": 404,
+        "database_manager": 404,
+        "backoffice": 404,
+        "jsonrpc": 404,
+        "xmlrpc": 404,
+        "websocket": 404,
+        "backend_assets": 404
+      }
+    },
+    {
+      "name": "Expired access denied; same warmed URLs do not bypass TTL via cache",
+      "status": "PASS",
+      "details": {
+        "warm_page_status": 200,
+        "warm_api_status": 200,
+        "expired_page_status": 410,
+        "expired_api_status": 410,
+        "repeat_expired_api_status": 410,
+        "expired_page_cache_control": "no-store, no-cache, must-revalidate, max-age=0",
+        "expired_api_cache_control": "no-store, no-cache, must-revalidate, max-age=0",
+        "same_api_url_reused": true,
+        "expired_api_error": "demo_expired",
+        "restored_api_status": 200,
+        "restored_expiration_exact": true
+      }
+    },
+    {
+      "name": "Nginx API rate limiter enforces 5 r/s with burst=8",
+      "status": "PASS",
+      "details": {
+        "requests": 24,
+        "status_counts": {
+          "200": 9,
+          "429": 15
+        },
+        "rate_zone": "ceo_demo_api",
+        "limit": "5 requests/second",
+        "burst": 8,
+        "nodelay": true
+      }
+    },
+    {
+      "name": "Production-mode anonymous requests leave database records and TTL unchanged",
+      "status": "PASS",
+      "details": {
+        "operational_row_counts_unchanged": true,
+        "company_records_unchanged": true,
+        "ttl_restored_exactly": true
+      }
+    }
+  ]
+}

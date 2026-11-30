@@ -1,0 +1,37 @@
+{
+  "task": "DEPLOY-003",
+  "same_url_cache_expiration_check": true,
+  "no_dev_replica": true,
+  "warmed_page": {
+    "status": 200,
+    "cacheControl": "no-store, no-cache, must-revalidate, max-age=0",
+    "url": "http://127.0.0.1:8080/ceo-demo?lang=en"
+  },
+  "warmed_api": {
+    "status": 200,
+    "cacheControl": "no-store, no-cache, must-revalidate, max-age=0",
+    "error": null,
+    "lang": "en",
+    "url": "http://127.0.0.1:8080/ceo-demo/api/payload?lang=en"
+  },
+  "expiry_temporarily_set": "2000-01-01 00:00:00",
+  "expired_page": {
+    "status": 410,
+    "cacheControl": "no-store, no-cache, must-revalidate, max-age=0",
+    "url": "http://127.0.0.1:8080/ceo-demo?lang=en",
+    "expiredTextVisible": true
+  },
+  "expired_api_same_url": {
+    "status": 410,
+    "cacheControl": "no-store, no-cache, must-revalidate, max-age=0",
+    "error": "demo_expired",
+    "body": "This temporary 10-day CEO dashboard demonstration link has expired.",
+    "url": "http://127.0.0.1:8080/ceo-demo/api/payload?lang=en"
+  },
+  "expiration_restored": "2026-12-10 10:23:12",
+  "after_restore": {
+    "page_status": 200,
+    "api_status": 200,
+    "api_cache_control": "no-store, no-cache, must-revalidate, max-age=0"
+  }
+}

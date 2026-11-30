@@ -1,0 +1,116 @@
+{
+  "task": "DEPLOY-003",
+  "runtime": "Odoo 20.0 without --dev=replica; db_replica_host configured for production read-only request cursor",
+  "screenshots": [
+    {
+      "name": "Arabic desktop",
+      "status": 200,
+      "state": {
+        "lang": "ar",
+        "dir": "rtl",
+        "h1": "لوحة متابعة الأداء التنفيذي",
+        "warningVisible": true,
+        "charts": 2,
+        "tajawalLoaded": true,
+        "cssFallback": "none",
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "dashboardWidth": 1440,
+        "kpiColumns": "216px 216px 216px 216px 216px 216px"
+      },
+      "apiResponses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:8080/ceo-demo/api/payload?lang=ar&date_range=all&status=all&source=all"
+        }
+      ],
+      "cookies": [],
+      "failedRequests": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "demo/verification/screenshots/01_public_demo_arabic_desktop.png"
+    },
+    {
+      "name": "English desktop",
+      "status": 200,
+      "state": {
+        "lang": "en",
+        "dir": "ltr",
+        "h1": "CEO Executive Monitoring Dashboard",
+        "warningVisible": true,
+        "charts": 2,
+        "tajawalLoaded": true,
+        "cssFallback": "none",
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "dashboardWidth": 1440,
+        "kpiColumns": "216px 216px 216px 216px 216px 216px"
+      },
+      "apiResponses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:8080/ceo-demo/api/payload?lang=en&date_range=all&status=all&source=all"
+        }
+      ],
+      "cookies": [],
+      "failedRequests": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "demo/verification/screenshots/02_public_demo_english_desktop.png"
+    },
+    {
+      "name": "Arabic mobile 390px",
+      "status": 200,
+      "state": {
+        "lang": "ar",
+        "dir": "rtl",
+        "h1": "لوحة متابعة الأداء التنفيذي",
+        "warningVisible": true,
+        "charts": 2,
+        "tajawalLoaded": true,
+        "cssFallback": "none",
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "dashboardWidth": 390,
+        "kpiColumns": "362.812px"
+      },
+      "apiResponses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:8080/ceo-demo/api/payload?lang=ar&date_range=all&status=all&source=all"
+        }
+      ],
+      "cookies": [],
+      "failedRequests": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "demo/verification/screenshots/03_public_demo_arabic_mobile_390.png"
+    }
+  ],
+  "interactive": {
+    "initialHttpStatus": 200,
+    "initialLang": "ar",
+    "switchToEnglish": {
+      "apiStatus": 200,
+      "queryLang": "en",
+      "renderedLang": "en",
+      "heading": "CEO Executive Monitoring Dashboard"
+    },
+    "switchBackToArabic": {
+      "apiStatus": 200,
+      "queryLang": "ar",
+      "renderedLang": "ar",
+      "heading": "لوحة متابعة الأداء التنفيذي"
+    },
+    "filter": {
+      "before": "all",
+      "after": "7d",
+      "apiStatus": 200,
+      "query": "?lang=ar&date_range=7d&status=all&source=all"
+    },
+    "chartsAfterInteractions": 2,
+    "errors": [],
+    "apiResponseCount": 4
+  },
+  "issues": []
+}

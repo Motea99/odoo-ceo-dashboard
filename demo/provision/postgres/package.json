@@ -1,0 +1,9 @@
+{
+  "name": "odoo-ceo-demo-postgres-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned Linux x64 PostgreSQL runtime for the isolated Odoo CEO demo",
+  "dependencies": {
+    "@embedded-postgres/linux-x64": "16.16.0-beta.19"
+  }
+}

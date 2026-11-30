@@ -1,0 +1,231 @@
+{
+  "task": "DEPLOY-003",
+  "database": "ceo_synthetic_showcase",
+  "method": "read-only PostgreSQL metadata/provenance inspection, read-only Odoo service-user ACL probe, live API response checks through loopback Nginx, and visual review of the three proposed screenshots; no business rows were changed",
+  "runtime": {
+    "odoo_version": "20.0",
+    "odoo_commit": "599423c9973e54c4403b4401a3f3048e09a6c00e",
+    "demo_data_enabled": true,
+    "imported_external_customer_database": false
+  },
+  "model_provenance": {
+    "crm.lead": {
+      "total": 44,
+      "fixture_external_id_records": 44,
+      "unlinked_records": 0,
+      "fixture_modules": {
+        "crm": 44
+      }
+    },
+    "project.task": {
+      "total": 93,
+      "fixture_external_id_records": 84,
+      "unlinked_records": 9,
+      "fixture_modules": {
+        "project": 84
+      }
+    },
+    "sale.order": {
+      "total": 26,
+      "fixture_external_id_records": 26,
+      "unlinked_records": 0,
+      "fixture_modules": {
+        "sale": 20,
+        "sale_project": 2,
+        "sale_stock": 4
+      }
+    },
+    "purchase.order": {
+      "total": 17,
+      "fixture_external_id_records": 14,
+      "unlinked_records": 3,
+      "fixture_modules": {
+        "project_purchase": 1,
+        "purchase": 12,
+        "purchase_stock": 1
+      }
+    },
+    "stock.picking": {
+      "total": 84,
+      "fixture_external_id_records": 60,
+      "unlinked_records": 24,
+      "fixture_modules": {
+        "purchase_stock": 32,
+        "stock": 28
+      }
+    },
+    "mail.activity": {
+      "total": 50,
+      "fixture_external_id_records": 42,
+      "unlinked_records": 8,
+      "fixture_modules": {
+        "account": 8,
+        "crm": 14,
+        "mail": 2,
+        "project": 6,
+        "purchase": 4,
+        "sale": 8
+      }
+    },
+    "res.partner": {
+      "total": 66,
+      "fixture_external_id_records": 65,
+      "unlinked_records": 1,
+      "fixture_modules": {
+        "account": 1,
+        "base": 42,
+        "hr": 19,
+        "l10n_us": 1,
+        "stock": 2
+      }
+    },
+    "hr.department": {
+      "total": 6,
+      "fixture_external_id_records": 6,
+      "unlinked_records": 0,
+      "fixture_modules": {
+        "hr": 6
+      }
+    },
+    "hr.employee": {
+      "total": 22,
+      "fixture_external_id_records": 22,
+      "unlinked_records": 0,
+      "fixture_modules": {
+        "hr": 22
+      }
+    },
+    "res.company": {
+      "total": 3,
+      "fixture_external_id_records": 3,
+      "unlinked_records": 0,
+      "fixture_modules": {
+        "base": 1,
+        "l10n_us": 1,
+        "stock": 1
+      }
+    }
+  },
+  "derived_records": {
+    "project_task_without_xmlid": {
+      "count": 9,
+      "class_counts": {
+        "onboarding_or_standalone": 4,
+        "sales_order_linked": 5
+      },
+      "sales_tasks_reference_xid_backed_orders": true
+    },
+    "purchase_order_without_xmlid": {
+      "count": 3,
+      "origin_prefix_OP_count": 3,
+      "origin_sequence": "stock.orderpoint; prefix OP/ (Odoo stock/data/stock_sequence_data.xml)",
+      "all_supplier_partners_fixture_linked": true,
+      "orders_with_all_product_variants_fixture_linked": 3
+    },
+    "stock_picking_without_xmlid": {
+      "count": 24,
+      "linked_to_fixture_sales_or_purchase_origins": 24,
+      "all_origins_resolve_to_fixture_or_derived_orders": true
+    },
+    "mail_activity_without_xmlid": {
+      "count": 8,
+      "classes": [
+        {
+          "res_model": "hr.employee",
+          "technical_usage": "hr_expiring_contract",
+          "count": 6
+        },
+        {
+          "res_model": "hr.employee",
+          "technical_usage": "none",
+          "count": 2
+        }
+      ],
+      "all_target_hr_employee_not_publicly_readable": true
+    },
+    "service_user_partner_without_xmlid": 1
+  },
+  "company_and_hr_fixtures": {
+    "company_rows_with_Odoo_external_ids": 3,
+    "company_rows_total": 3,
+    "employees_with_Odoo_external_ids": 22,
+    "employees_total": 22,
+    "departments_with_Odoo_external_ids": 6,
+    "departments_total": 6,
+    "company_fixture_files": [
+      "odoo/addons/stock/data/stock_demo.xml",
+      "odoo/addons/l10n_us/demo/demo_company.xml"
+    ]
+  },
+  "live_public_response_audit": {
+    "requests": 14,
+    "all_http_200": true,
+    "status_codes": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "employee_name_substring_matches": 0,
+    "partner_name_substring_matches": 0,
+    "email_pattern_matches": 0,
+    "secret_or_token_pattern_matches": 0,
+    "sensitive_field_names": [],
+    "only_synthetic_company_identity": true,
+    "public_department_labels_matching_hr_fixtures": 35,
+    "all_public_department_labels_match_hr_fixtures": true,
+    "recent_activity_users_replaced_with_demo_label": true
+  },
+  "release_file_scan": {
+    "included_untracked_files": 26,
+    "text_files_scanned": 23,
+    "email_pattern_matches": 0,
+    "private_key_or_token_or_credential_url_matches": 0,
+    "suspicious_database_or_secret_file_names": [],
+    "image_files_visually_reviewed": 3,
+    "ignored_python_bytecode_or_cache_files_in_release_set": false,
+    "trailing_whitespace_lines": 0,
+    "all_json_artifacts_parse": true
+  },
+  "overall_status": "PASS",
+  "service_user_acl_probe": {
+    "transaction_read_only": true,
+    "mail.activity": {
+      "has_read_access": true,
+      "search_outcome": "allowed"
+    },
+    "hr.employee": {
+      "has_read_access": false,
+      "search_outcome": "denied"
+    },
+    "hr.employee.public": {
+      "has_read_access": true,
+      "search_outcome": "allowed"
+    }
+  },
+  "visual_release_review": {
+    "screenshots_reviewed": 3,
+    "customer_or_employee_names_or_contact_details_visible": false,
+    "observed_data": "fixture-backed aggregate KPIs, generic fixture activity labels, and department aggregates only"
+  },
+  "clock_observation": {
+    "arena_task_date_utc": "2026-11-29",
+    "sandbox_host_utc_observed": "2026-11-30T11:27:07Z",
+    "stored_deployed_at_utc": "2026-11-30T10:23:12Z",
+    "stored_expires_at_utc": "2026-12-10T10:23:12Z",
+    "stored_duration_days": 10.0,
+    "calendar_date_mismatch": true,
+    "expires_at_setting_modified": false,
+    "status": "BLOCKED for absolute expiry-time validation until the target clock is confirmed"
+  }
+}

@@ -1,0 +1,40 @@
+html,
+body.o_ceo_public_demo_body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #f4f6f9;
+}
+
+.o_ceo_public_demo_root {
+    min-height: 100vh;
+}
+
+.o_ceo_public_demo_root .o_odoo_ceo_dashboard {
+    min-height: 100vh;
+}
+
+/* Disable backend navigation affordances cleanly on the public read-only showcase */
+.o_ceo_public_demo_root .o_odoo_ceo_dashboard_clickable {
+    cursor: default !important;
+
+    &:hover {
+        transform: none !important;
+        border-color: #e2e8f0 !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    }
+}
+
+.o_ceo_public_demo_root .o_odoo_ceo_dashboard_alert_cta button,
+.o_ceo_public_demo_root .o_odoo_ceo_dashboard_kpi_drilldown {
+    display: none !important;
+}
+
+.o_ceo_public_demo_root .o_odoo_ceo_dashboard_stage_row {
+    cursor: default !important;
+
+    &:hover {
+        border-color: transparent !important;
+        background-color: #f8fafc !important;
+    }
+}
