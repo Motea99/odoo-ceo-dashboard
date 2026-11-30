@@ -1,24 +1,25 @@
-# Part of Odoo. See LICENSE file for full copyright and licensing details.
+# Part of Al-Nafitha Technology Executive Suite. See LICENSE file for details.
 
 {
-    'name': 'CEO Executive Dashboard',
-    'version': '20.0.1.0.0',
-    'summary': 'Executive operational overview with dynamic data-source discovery and honest empty states',
+    'name': 'Al-Nafitha CEO Monitoring Dashboard | لوحة متابعة الأداء التنفيذي',
+    'version': '20.0.2.0.0',
+    'summary': 'شركة النافذة للتقنية — لوحة متابعة تنفيذية ثنائية اللغة (عربي/إنجليزي) مع حوكمة صلاحيات صارمة',
     'description': """
-CEO Executive Dashboard
-=======================
-A standalone executive operations dashboard for Odoo Community 20.0.
+شركة النافذة للتقنية — Al-Nafitha Technology
+============================================
+CEO Executive Monitoring Dashboard (Bilingual Arabic / English, RTL / LTR)
 
 Key Capabilities:
-- Dynamic discovery of installed Odoo operational, HR, and activity models.
-- Strict five-state data availability model (Available, App Not Installed,
-  No Records, Missing Fields, Not Reliable / Not Applicable).
-- Zero synthetic, dummy, or misleading zero KPI values.
-- Respects Odoo ORM access control, field-level groups, and multi-company context.
-- Interactive date, status, and module filters with direct record drill-down.
+- Independent Al-Nafitha Technology (شركة النافذة للتقنية) executive identity.
+- Arabic default interface (RTL) with instant in-dashboard Arabic / English (LTR) switching.
+- Dedicated CEO Dashboard authorization groups (never auto-granted to all internal users).
+- Dynamic ORM discovery of Sales, Purchase, Inventory, Stock Movements, Product Availability,
+  CRM, Projects, Scheduled Activities, and HR Departments.
+- Strict five-state availability model with zero fabricated metrics or misleading zeros.
+- Automatic detection and clear labeling of synthetic/demonstration databases.
 """,
     'category': 'Productivity',
-    'author': 'Motea99',
+    'author': 'Al-Nafitha Technology | شركة النافذة للتقنية',
     'website': 'https://github.com/Motea99/odoo-ceo-dashboard',
     'license': 'LGPL-3',
     'depends': ['web'],
@@ -33,6 +34,7 @@ Key Capabilities:
             'odoo_ceo_dashboard/static/src/dashboard/**/*.js',
         ],
     },
+    'post_init_hook': '_post_init_ceo_dashboard',
     'application': True,
     'installable': True,
 }

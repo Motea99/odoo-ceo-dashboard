@@ -1,8 +1,8 @@
-# Part of Odoo. See LICENSE file for full copyright and licensing details.
+# Part of Al-Nafitha Technology Executive Suite. See LICENSE file for details.
 
 from datetime import datetime, time, timedelta
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError
 from odoo.fields import Domain
 
@@ -12,6 +12,10 @@ STATE_AVAILABLE = 'available'
 STATE_MISSING_FIELDS = 'missing_fields'
 STATE_NOT_RELIABLE = 'not_reliable'
 
+BRAND_AR = 'شركة النافذة للتقنية'
+BRAND_EN = 'Al-Nafitha Technology'
+
+VALID_LANGS = {'ar', 'en'}
 VALID_DATE_RANGES = {'all', 'today', '7d', '30d', '90d', 'ytd', 'custom'}
 VALID_STATUSES = {'all', 'completed', 'in_progress', 'pending', 'delayed'}
 OPERATIONAL_MODELS = (
@@ -25,33 +29,76 @@ OPERATIONAL_MODELS = (
 
 class CeoDashboardService(models.AbstractModel):
     _name = 'ceo.dashboard.service'
-    _description = 'CEO Executive Dashboard Service'
+    _description = 'Al-Nafitha CEO Executive Monitoring Service'
+
+    # -------------------------------------------------------------------------
+    # Bilingual Text Helper (Arabic Default + English Support)
+    # -------------------------------------------------------------------------
+
+    @api.model
+    def _txt(self, lang, ar_template, en_template, **kwargs):
+        template = ar_template if lang == 'ar' else en_template
+        if kwargs:
+            return template % kwargs
+        return template
+
+    @api.model
+    def _format_money(self, amount, currency, lang):
+        if amount is None:
+            return None
+        decimals = currency.decimal_places if currency and currency.decimal_places is not None else 2
+        formatted_num = f"{amount:,.{decimals}f}"
+        if not currency:
+            return formatted_num
+        symbol = currency.symbol or currency.name or ''
+        if currency.position == 'before':
+            return f"{symbol} {formatted_num}"
+        return f"{formatted_num} {symbol}"
+
+    # -------------------------------------------------------------------------
+    # Public RPC Entry Point
+    # -------------------------------------------------------------------------
 
     @api.model
     def get_dashboard_payload(self, filters=None):
-        """Return the executive dashboard state, KPIs, charts, alerts, and readiness.
+        """Return verified executive KPIs, domain highlights, charts, alerts, and readiness.
 
-        All calculations strictly use the Odoo ORM under the current user's
-        access control and allowed company context. No synthetic, dummy, or
-        misleading zero metrics are ever returned.
+        Enforces strict access control:
+        1. Caller must be an internal user explicitly granted
+           `odoo_ceo_dashboard.odoo_ceo_dashboard_group_viewer`.
+        2. All ORM queries execute under the caller's own environment, ACLs,
+           record rules, field groups, and authorized `self.env.companies`.
+        3. Never uses elevated privileges or raw SQL.
+        4. Never fabricates figures or displays misleading zeros for unavailable sources.
         """
+        normalized_filters = self._normalize_filters(filters)
+        lang = normalized_filters['lang']
+
         if not (
             self.env.user._is_internal()
             and self.env.user.has_group('odoo_ceo_dashboard.odoo_ceo_dashboard_group_viewer')
         ):
-            raise AccessError(_("You do not have permission to access the CEO Executive Dashboard."))
+            raise AccessError(
+                self._txt(
+                    lang,
+                    'غير مصرح لك بالوصول إلى لوحة متابعة الأداء التنفيذي لشركة النافذة للتقنية.',
+                    'You are not authorized to access the Al-Nafitha Technology CEO Monitoring Dashboard.',
+                )
+            )
 
-        normalized_filters = self._normalize_filters(filters)
+        # Accessing env.companies & env.company validates allowed_company_ids against user.company_ids
+        companies = self.env.companies
+        active_company = self.env.company
+
         now_dt = fields.Datetime.now()
         today_date = fields.Date.context_today(self)
         now_str = fields.Datetime.to_string(now_dt)
         today_str = fields.Date.to_string(today_date)
+        today_start_str = fields.Datetime.to_string(datetime.combine(today_date, time.min))
 
         date_window = self._resolve_date_window(normalized_filters, today_date)
-        companies = self.env.companies
-        active_company = self.env.company
 
-        source_defs = self._get_source_definitions()
+        source_defs = self._get_source_definitions(lang)
         sources_report = []
         operational_results = {}
         supporting_results = {}
@@ -63,9 +110,7 @@ class CeoDashboardService(models.AbstractModel):
                     normalized_filters['source'] != 'all'
                     and normalized_filters['source'] != model_key
                 ):
-                    # Still report readiness of unselected operational sources,
-                    # while keeping operational KPI aggregation scoped to the selected source.
-                    readiness_only = self._inspect_source_readiness(sdef, companies)
+                    readiness_only = self._inspect_source_readiness(sdef, companies, lang)
                     readiness_only['excluded_by_source_filter'] = True
                     sources_report.append(readiness_only)
                     continue
@@ -76,22 +121,37 @@ class CeoDashboardService(models.AbstractModel):
                     date_window=date_window,
                     status_filter=normalized_filters['status'],
                     today_str=today_str,
+                    today_start_str=today_start_str,
                     now_str=now_str,
+                    lang=lang,
                 )
                 operational_results[model_key] = op_eval
                 sources_report.append(op_eval['readiness'])
             else:
-                sup_eval = self._inspect_source_readiness(sdef, companies)
+                sup_eval = self._inspect_source_readiness(sdef, companies, lang)
                 supporting_results[model_key] = sup_eval
                 sources_report.append(sup_eval)
 
         kpis = self._build_executive_kpis(
             operational_results=operational_results,
             normalized_filters=normalized_filters,
+            lang=lang,
+        )
+        domain_highlights = self._build_domain_highlights(
+            operational_results=operational_results,
+            companies=companies,
+            active_company=active_company,
+            date_window=date_window,
+            today_date=today_date,
+            today_str=today_str,
+            today_start_str=today_start_str,
+            now_str=now_str,
+            lang=lang,
         )
         charts = self._build_charts(
             operational_results=operational_results,
             normalized_filters=normalized_filters,
+            lang=lang,
         )
         alerts = self._build_operational_alerts(
             operational_results=operational_results,
@@ -99,26 +159,42 @@ class CeoDashboardService(models.AbstractModel):
             companies=companies,
             today_str=today_str,
             now_str=now_str,
+            lang=lang,
         )
         recent_activities = self._build_recent_activities(
             operational_results=operational_results,
             supporting_results=supporting_results,
             companies=companies,
             today_date=today_date,
+            lang=lang,
         )
         department_performance = self._build_department_performance(
             operational_results=operational_results,
             supporting_results=supporting_results,
             companies=companies,
-            date_window=date_window,
-            status_filter=normalized_filters['status'],
             today_str=today_str,
+            today_start_str=today_start_str,
             now_str=now_str,
+            lang=lang,
         )
-        readiness_summary = self._summarize_readiness(sources_report)
+        readiness_summary = self._summarize_readiness(sources_report, lang)
+        environment_info = self._detect_environment_mode(lang)
 
         return {
             'meta': {
+                'brand': {
+                    'ar': BRAND_AR,
+                    'en': BRAND_EN,
+                    'active': BRAND_AR if lang == 'ar' else BRAND_EN,
+                    'subtitle': self._txt(
+                        lang,
+                        'منظومة المتابعة التنفيذية ومؤشرات الأداء التشغيلي',
+                        'Executive Operations & Performance Monitoring Suite',
+                    ),
+                },
+                'lang': lang,
+                'direction': 'rtl' if lang == 'ar' else 'ltr',
+                'environment': environment_info,
                 'generated_at': now_str,
                 'today': today_str,
                 'user_name': self.env.user.name,
@@ -142,10 +218,11 @@ class CeoDashboardService(models.AbstractModel):
                         fields.Date.to_string(date_window[1]) if date_window[1] else False
                     ),
                 },
-                'state_labels': self._get_state_labels(),
+                'state_labels': self._get_state_labels(lang),
             },
             'readiness_summary': readiness_summary,
             'kpis': kpis,
+            'domain_highlights': domain_highlights,
             'charts': charts,
             'alerts': alerts,
             'recent_activities': recent_activities,
@@ -154,78 +231,136 @@ class CeoDashboardService(models.AbstractModel):
         }
 
     # -------------------------------------------------------------------------
+    # Environment Mode Detection (Demo / Synthetic vs Clean Database)
+    # -------------------------------------------------------------------------
+
+    @api.model
+    def _detect_environment_mode(self, lang):
+        demo_modules_count = 0
+        if 'ir.module.module' in self.env and self.env['ir.module.module'].has_access('read'):
+            demo_modules_count = self.env['ir.module.module'].search_count([
+                ('state', '=', 'installed'),
+                ('demo', '=', True),
+            ])
+
+        dbname = (self.env.cr.dbname or '').lower()
+        name_indicates_synthetic = any(
+            token in dbname for token in ('synthetic', 'showcase', 'training')
+        )
+        has_base_demo_data = bool(
+            self.env['ir.model.data']._xmlid_to_res_id('base.user_demo', raise_if_not_found=False)
+        )
+        is_demo_showcase = bool(
+            demo_modules_count > 0 or has_base_demo_data or name_indicates_synthetic
+        )
+
+        if not is_demo_showcase:
+            return {
+                'is_demo_showcase': False,
+                'demo_modules_count': 0,
+                'badge': '',
+                'title': '',
+                'message': '',
+            }
+
+        return {
+            'is_demo_showcase': True,
+            'demo_modules_count': demo_modules_count,
+            'badge': self._txt(lang, 'بيئة عرض تدريبية', 'Demonstration Environment'),
+            'title': self._txt(
+                lang,
+                'تنبيه بيئة العرض التدريبية — بيانات استعراضية غير إنتاجية',
+                'Demonstration & Training Data Notice — Non-Production Showcase',
+            ),
+            'message': self._txt(
+                lang,
+                'تحتوي قاعدة البيانات الحالية على بيانات تدريبية/تجريبية محمّلة لأغراض استعراض المؤشرات والرسوم البيانية، ويجب عدم الخلط بينها وبين البيانات التشغيلية الفعلية لشركة النافذة للتقنية.',
+                'This database contains loaded training/demonstration records for showcasing KPIs and charts. It must not be confused with live operational company data of Al-Nafitha Technology.',
+            ),
+        }
+
+    # -------------------------------------------------------------------------
     # Configuration & Input Normalization
     # -------------------------------------------------------------------------
 
     @api.model
-    def _get_state_labels(self):
+    def _get_state_labels(self, lang='ar'):
         return {
-            STATE_AVAILABLE: _("Available"),
-            STATE_NOT_INSTALLED: _("App Not Installed"),
-            STATE_NO_RECORDS: _("No Records"),
-            STATE_MISSING_FIELDS: _("Missing Fields"),
-            STATE_NOT_RELIABLE: _("Not Reliable"),
+            STATE_AVAILABLE: self._txt(lang, 'متاح وموثق', 'Available'),
+            STATE_NOT_INSTALLED: self._txt(lang, 'التطبيق غير مثبت', 'App Not Installed'),
+            STATE_NO_RECORDS: self._txt(lang, 'لا توجد سجلات', 'No Records'),
+            STATE_MISSING_FIELDS: self._txt(lang, 'حقول مطلوبة مفقودة', 'Missing Fields'),
+            STATE_NOT_RELIABLE: self._txt(lang, 'غير قابل للاحتساب', 'Not Reliable'),
         }
 
     @api.model
-    def _get_source_definitions(self):
+    def _get_source_definitions(self, lang='ar'):
         return [
             {
                 'model': 'crm.lead',
-                'label': _("CRM Pipeline"),
-                'app_name': _("CRM"),
+                'label': self._txt(lang, 'فرص المبيعات والعلاقات', 'CRM Pipeline'),
+                'app_name': self._txt(lang, 'إدارة علاقات العملاء', 'CRM'),
                 'module': 'crm',
                 'category': 'operational',
                 'icon': 'crisis_alert',
                 'required_fields': ['name', 'stage_id', 'probability', 'active', 'create_date'],
-                'optional_fields': ['date_deadline', 'user_id', 'company_id', 'expected_revenue'],
+                'optional_fields': [
+                    'type', 'date_deadline', 'user_id', 'company_id',
+                    'expected_revenue', 'company_currency',
+                ],
                 'date_field': 'create_date',
                 'date_type': 'datetime',
                 'company_optional': True,
             },
             {
                 'model': 'project.task',
-                'label': _("Project Tasks"),
-                'app_name': _("Project"),
+                'label': self._txt(lang, 'مهام المشاريع', 'Project Tasks'),
+                'app_name': self._txt(lang, 'المشاريع', 'Project'),
                 'module': 'project',
                 'category': 'operational',
                 'icon': 'checklist',
                 'required_fields': ['name', 'state', 'create_date'],
-                'optional_fields': ['stage_id', 'date_deadline', 'user_ids', 'company_id'],
+                'optional_fields': ['stage_id', 'project_id', 'date_deadline', 'user_ids', 'company_id'],
                 'date_field': 'create_date',
                 'date_type': 'datetime',
                 'company_optional': True,
             },
             {
                 'model': 'sale.order',
-                'label': _("Sales Orders"),
-                'app_name': _("Sales"),
+                'label': self._txt(lang, 'أوامر وعروض المبيعات', 'Sales Orders'),
+                'app_name': self._txt(lang, 'المبيعات', 'Sales'),
                 'module': 'sale',
                 'category': 'operational',
                 'icon': 'shopping_cart',
                 'required_fields': ['name', 'state', 'date_order'],
-                'optional_fields': ['validity_date', 'commitment_date', 'user_id', 'company_id', 'amount_total'],
+                'optional_fields': [
+                    'validity_date', 'commitment_date', 'user_id',
+                    'company_id', 'amount_total', 'currency_id',
+                ],
                 'date_field': 'date_order',
                 'date_type': 'datetime',
                 'company_optional': False,
             },
             {
                 'model': 'purchase.order',
-                'label': _("Purchase Orders"),
-                'app_name': _("Purchase"),
+                'label': self._txt(lang, 'أوامر وطلبات الشراء', 'Purchase Orders'),
+                'app_name': self._txt(lang, 'المشتريات', 'Purchase'),
                 'module': 'purchase',
                 'category': 'operational',
                 'icon': 'local_shipping',
                 'required_fields': ['name', 'state', 'date_order'],
-                'optional_fields': ['date_planned', 'date_approve', 'user_id', 'company_id', 'amount_total'],
+                'optional_fields': [
+                    'date_planned', 'date_approve', 'user_id',
+                    'company_id', 'amount_total', 'currency_id',
+                ],
                 'date_field': 'date_order',
                 'date_type': 'datetime',
                 'company_optional': False,
             },
             {
                 'model': 'stock.picking',
-                'label': _("Inventory Transfers"),
-                'app_name': _("Inventory"),
+                'label': self._txt(lang, 'تحويلات وحركات المخزون', 'Inventory Transfers'),
+                'app_name': self._txt(lang, 'المخزون', 'Inventory'),
                 'module': 'stock',
                 'category': 'operational',
                 'icon': 'inventory_2',
@@ -239,8 +374,8 @@ class CeoDashboardService(models.AbstractModel):
             {
                 'model': 'hr.employee',
                 'fallback_model': 'hr.employee.public',
-                'label': _("Workforce Directory"),
-                'app_name': _("Employees"),
+                'label': self._txt(lang, 'دليل القوى العاملة', 'Workforce Directory'),
+                'app_name': self._txt(lang, 'الموارد البشرية', 'Employees'),
                 'module': 'hr',
                 'category': 'supporting',
                 'icon': 'badge',
@@ -250,8 +385,8 @@ class CeoDashboardService(models.AbstractModel):
             },
             {
                 'model': 'hr.department',
-                'label': _("HR Departments"),
-                'app_name': _("Employees"),
+                'label': self._txt(lang, 'الأقسام والإدارات', 'HR Departments'),
+                'app_name': self._txt(lang, 'الموارد البشرية', 'Employees'),
                 'module': 'hr',
                 'category': 'supporting',
                 'icon': 'account_tree',
@@ -261,8 +396,8 @@ class CeoDashboardService(models.AbstractModel):
             },
             {
                 'model': 'mail.activity',
-                'label': _("Scheduled Activities"),
-                'app_name': _("Discuss / Mail"),
+                'label': self._txt(lang, 'الأنشطة والمتابعات المجدولة', 'Scheduled Activities'),
+                'app_name': self._txt(lang, 'المتابعات والتنبيهات', 'Activities'),
                 'module': 'mail',
                 'category': 'supporting',
                 'icon': 'schedule',
@@ -276,6 +411,11 @@ class CeoDashboardService(models.AbstractModel):
     @api.model
     def _normalize_filters(self, filters):
         raw = filters if isinstance(filters, dict) else {}
+
+        lang = raw.get('lang')
+        if lang not in VALID_LANGS:
+            lang = 'ar'
+
         date_range = raw.get('date_range')
         if date_range not in VALID_DATE_RANGES:
             date_range = 'all'
@@ -297,6 +437,7 @@ class CeoDashboardService(models.AbstractModel):
             date_range = 'all'
 
         return {
+            'lang': lang,
             'date_range': date_range,
             'date_from': fields.Date.to_string(date_from) if date_from else '',
             'date_to': fields.Date.to_string(date_to) if date_to else '',
@@ -340,7 +481,7 @@ class CeoDashboardService(models.AbstractModel):
 
     @api.model
     def _resolve_readable_model(self, sdef):
-        """Resolve installed model and verify read access without sudo()."""
+        """Resolve installed model and verify read access under current user ACLs."""
         primary_name = sdef['model']
         if primary_name not in self.env:
             return None, STATE_NOT_INSTALLED, None
@@ -404,7 +545,37 @@ class CeoDashboardService(models.AbstractModel):
         return Domain.AND(clauses) if clauses else Domain.TRUE
 
     @api.model
-    def _inspect_source_readiness(self, sdef, companies):
+    def _sum_monetary_by_currency(
+        self, model_obj, domain, amount_field, currency_field, target_currency, active_company, ref_date
+    ):
+        """Aggregate monetary totals grouped by currency and convert cleanly to company currency."""
+        amt_f = model_obj._fields.get(amount_field)
+        if amt_f is None or not model_obj.has_field_access(amt_f, 'read'):
+            return None
+
+        curr_f = model_obj._fields.get(currency_field) if currency_field else None
+        if curr_f is not None and model_obj.has_field_access(curr_f, 'read') and target_currency:
+            total = 0.0
+            for curr_rec, raw_sum in model_obj._read_group(
+                domain, [currency_field], [f'{amount_field}:sum']
+            ):
+                val = raw_sum or 0.0
+                if not val:
+                    continue
+                if curr_rec and curr_rec.id != target_currency.id:
+                    total += curr_rec._convert(
+                        val, target_currency, active_company, ref_date, round=False
+                    )
+                else:
+                    total += val
+            return round(total, target_currency.decimal_places if target_currency else 2)
+
+        rows = model_obj._read_group(domain, [], [f'{amount_field}:sum'])
+        raw_total = rows[0][0] if rows and rows[0][0] else 0.0
+        return round(raw_total, target_currency.decimal_places if target_currency else 2)
+
+    @api.model
+    def _inspect_source_readiness(self, sdef, companies, lang='ar'):
         model_obj, err_state, resolved_name = self._resolve_readable_model(sdef)
         base_info = {
             'model': sdef['model'],
@@ -430,7 +601,9 @@ class CeoDashboardService(models.AbstractModel):
         if err_state == STATE_NOT_INSTALLED:
             base_info.update({
                 'state': STATE_NOT_INSTALLED,
-                'status_message': _(
+                'status_message': self._txt(
+                    lang,
+                    "تطبيق '%(app)s' (%(model)s) غير مثبت في النظام حالياً.",
                     "Application '%(app)s' (%(model)s) is not installed.",
                     app=sdef['app_name'],
                     model=sdef['model'],
@@ -441,7 +614,9 @@ class CeoDashboardService(models.AbstractModel):
         if err_state == STATE_NOT_RELIABLE or model_obj is None:
             base_info.update({
                 'state': STATE_NOT_RELIABLE,
-                'status_message': _(
+                'status_message': self._txt(
+                    lang,
+                    "النموذج '%(model)s' مثبت، لكن حساب المستخدم الحالي لا يملك صلاحية القراءة.",
                     "Model '%(model)s' is installed, but your user lacks read permission.",
                     model=sdef['model'],
                 ),
@@ -459,7 +634,16 @@ class CeoDashboardService(models.AbstractModel):
             if sdef.get('include_archived_in_readiness')
             else model_obj
         )
-        total_count = search_model.search_count(comp_domain)
+
+        # For polymorphic mail.activity, scope readiness count to readable records in active companies
+        if sdef['model'] == 'mail.activity':
+            total_count = len(
+                self._filter_accessible_company_activities(
+                    search_model, Domain.TRUE, companies, limit=None
+                )
+            )
+        else:
+            total_count = search_model.search_count(comp_domain)
 
         base_info.update({
             'verified_fields': verified_req,
@@ -471,35 +655,43 @@ class CeoDashboardService(models.AbstractModel):
             'action_domain': list(comp_domain),
         })
 
-        fallback_note = ""
+        fallback_note = ''
         if resolved_name != sdef['model']:
-            fallback_note = _(
-                " (via %(fallback)s directory view)",
+            fallback_note = self._txt(
+                lang,
+                ' (عبر الدليل العام %(fallback)s)',
+                ' (via %(fallback)s directory view)',
                 fallback=resolved_name,
             )
 
         if total_count == 0:
             base_info.update({
                 'state': STATE_NO_RECORDS,
-                'status_message': _(
-                    "Model installed%(note)s — no records available in the active company scope.",
+                'status_message': self._txt(
+                    lang,
+                    'النموذج مثبت%(note)s — لا توجد سجلات ضمن نطاق الشركة النشطة.',
+                    'Model installed%(note)s — no records available in the active company scope.',
                     note=fallback_note,
                 ),
             })
         elif missing_req:
             base_info.update({
                 'state': STATE_MISSING_FIELDS,
-                'status_message': _(
-                    "Records exist (%(count)s), but required fields are missing or restricted: %(fields)s.",
+                'status_message': self._txt(
+                    lang,
+                    'توجد سجلات (%(count)s)، لكن بعض الحقول المطلوبة مفقودة أو مقيدة: %(fields)s.',
+                    'Records exist (%(count)s), but required fields are missing or restricted: %(fields)s.',
                     count=total_count,
-                    fields=", ".join(missing_req),
+                    fields=', '.join(missing_req),
                 ),
             })
         else:
             base_info.update({
                 'state': STATE_AVAILABLE,
-                'status_message': _(
-                    "Ready%(note)s — %(count)s accessible record(s) verified.",
+                'status_message': self._txt(
+                    lang,
+                    'جاهز وموثق%(note)s — تم التحقق من %(count)s سجل متاح.',
+                    'Ready%(note)s — %(count)s accessible record(s) verified.',
                     note=fallback_note,
                     count=total_count,
                 ),
@@ -507,12 +699,78 @@ class CeoDashboardService(models.AbstractModel):
         return base_info
 
     # -------------------------------------------------------------------------
+    # Polymorphic Activity Multi-Company & ACL Filter
+    # -------------------------------------------------------------------------
+
+    @api.model
+    def _filter_accessible_company_activities(self, activity_model, domain, companies, limit=None):
+        """Return mail.activity records whose target documents belong to allowed companies and are readable."""
+        has_res_model = 'res_model' in activity_model._fields and activity_model.has_field_access(
+            activity_model._fields['res_model'], 'read'
+        )
+        has_res_id = 'res_id' in activity_model._fields and activity_model.has_field_access(
+            activity_model._fields['res_id'], 'read'
+        )
+        fetch_fields = ['id', 'user_id', 'active', 'date_deadline', 'write_date']
+        if has_res_model:
+            fetch_fields.append('res_model')
+        if has_res_id:
+            fetch_fields.append('res_id')
+
+        candidates = activity_model.search_fetch(
+            domain,
+            fetch_fields,
+            order='write_date desc, id desc',
+            limit=max(limit * 4, 80) if limit else None,
+        )
+        if not candidates:
+            return activity_model.browse()
+
+        if not (has_res_model and has_res_id):
+            return candidates[:limit] if limit else candidates
+
+        ids_by_model = {}
+        for act in candidates:
+            if act.res_model and act.res_id:
+                ids_by_model.setdefault(act.res_model, set()).add(act.res_id)
+
+        allowed_targets = set()
+        for rmodel, rids in ids_by_model.items():
+            if rmodel not in self.env:
+                continue
+            target_env = self.env[rmodel]
+            if not target_env.has_access('read'):
+                continue
+            comp_dom = self._build_company_domain(target_env, companies, company_optional=True)
+            # Include archived target documents if readable, while enforcing record rules & company domain
+            valid_recs = target_env.with_context(active_test=False).search(
+                Domain('id', 'in', list(rids)) & comp_dom
+            )
+            for vid in valid_recs.ids:
+                allowed_targets.add((rmodel, vid))
+
+        kept_ids = []
+        for act in candidates:
+            if not act.res_model or not act.res_id:
+                # Standalone activity without target document: keep if assigned to a user in allowed companies
+                if not act.user_id or bool(act.user_id.company_ids & companies):
+                    kept_ids.append(act.id)
+            elif (act.res_model, act.res_id) in allowed_targets:
+                kept_ids.append(act.id)
+            if limit and len(kept_ids) >= limit:
+                break
+
+        return activity_model.browse(kept_ids)
+
+    # -------------------------------------------------------------------------
     # Operational Source Classification & ORM Aggregation
     # -------------------------------------------------------------------------
 
     @api.model
-    def _get_source_status_domains(self, model_key, model_obj, available_optional, today_str, now_str):
-        """Return exact ORM Domain definitions for lifecycle buckets per model."""
+    def _get_source_status_domains(
+        self, model_key, model_obj, available_optional, today_str, today_start_str, now_str
+    ):
+        """Return exact NULL-safe ORM Domain definitions for lifecycle buckets per model."""
         has_opt = set(available_optional)
 
         if model_key == 'crm.lead':
@@ -522,17 +780,23 @@ class CeoDashboardService(models.AbstractModel):
                 and 'is_won' in stage_model._fields
                 and stage_model.has_access('read')
             )
+            low_or_null_prob = Domain('probability', '=', False) | Domain('probability', '<', 100)
             if has_is_won:
                 completed_dom = Domain('stage_id.is_won', '=', True) | Domain('probability', '>=', 100)
-                open_base = Domain('stage_id.is_won', '=', False) & Domain('probability', '<', 100)
+                not_won_stage = Domain('stage_id', '=', False) | Domain('stage_id.is_won', '=', False)
+                open_base = not_won_stage & low_or_null_prob
             else:
                 completed_dom = Domain('probability', '>=', 100)
-                open_base = Domain('probability', '<', 100)
+                open_base = low_or_null_prob
 
             pending_dom = open_base & (
-                Domain('stage_id', '=', False) | Domain('probability', '<=', 10)
+                Domain('stage_id', '=', False)
+                | Domain('probability', '=', False)
+                | Domain('probability', '<=', 10)
             )
-            in_progress_dom = open_base & Domain('stage_id', '!=', False) & Domain('probability', '>', 10)
+            in_progress_dom = (
+                open_base & Domain('stage_id', '!=', False) & Domain('probability', '>', 10)
+            )
             cancelled_dom = Domain.FALSE
 
             deadline_supported = 'date_deadline' in has_opt
@@ -624,20 +888,20 @@ class CeoDashboardService(models.AbstractModel):
             pending_dom = Domain('state', 'in', ['draft', 'to approve'])
             cancelled_dom = Domain('state', '=', 'cancel')
             open_base = Domain('state', 'in', ['draft', 'sent', 'to approve'])
-            # On purchase.order, date_order is required ("Order Deadline")
             deadline_supported = 'date_order' in model_obj._fields
             scheduled_open_dom = (
                 open_base & Domain('date_order', '!=', False)
                 if deadline_supported
                 else Domain.FALSE
             )
+            # Compare RFQ Order Deadline against start of today so RFQs created today are not falsely overdue
             if 'date_planned' in has_opt:
                 delayed_cond = (
-                    (Domain('date_order', '!=', False) & Domain('date_order', '<', now_str))
+                    (Domain('date_order', '!=', False) & Domain('date_order', '<', today_start_str))
                     | (Domain('date_planned', '!=', False) & Domain('date_planned', '<', now_str))
                 )
             else:
-                delayed_cond = Domain('date_order', '!=', False) & Domain('date_order', '<', now_str)
+                delayed_cond = Domain('date_order', '!=', False) & Domain('date_order', '<', today_start_str)
             delayed_dom = open_base & delayed_cond if deadline_supported else Domain.FALSE
             return {
                 'completed': completed_dom,
@@ -691,9 +955,9 @@ class CeoDashboardService(models.AbstractModel):
 
     @api.model
     def _evaluate_operational_source(
-        self, sdef, companies, date_window, status_filter, today_str, now_str
+        self, sdef, companies, date_window, status_filter, today_str, today_start_str, now_str, lang='ar'
     ):
-        readiness = self._inspect_source_readiness(sdef, companies)
+        readiness = self._inspect_source_readiness(sdef, companies, lang)
         model_key = sdef['model']
         result = {
             'model': model_key,
@@ -726,6 +990,7 @@ class CeoDashboardService(models.AbstractModel):
             model_obj,
             readiness['available_optional_fields'],
             today_str=today_str,
+            today_start_str=today_start_str,
             now_str=now_str,
         )
 
@@ -744,7 +1009,6 @@ class CeoDashboardService(models.AbstractModel):
             result['scope_empty'] = True
             return result
 
-        # Compute lifecycle counts cleanly via ORM
         if model_key in ('sale.order', 'purchase.order', 'stock.picking', 'project.task'):
             grouped_states = {
                 state_val: count
@@ -754,7 +1018,6 @@ class CeoDashboardService(models.AbstractModel):
                 model_key, grouped_states
             )
         else:
-            # crm.lead uses stage_id.is_won & probability
             completed = model_obj.search_count(active_scope & sdoms['completed'])
             in_progress = model_obj.search_count(active_scope & sdoms['in_progress'])
             pending = model_obj.search_count(active_scope & sdoms['pending'])
@@ -777,6 +1040,7 @@ class CeoDashboardService(models.AbstractModel):
             model_key=model_key,
             active_scope=active_scope,
             groupby_field=sdoms['stage_groupby'],
+            lang=lang,
         )
 
         result['metrics'] = {
@@ -794,6 +1058,7 @@ class CeoDashboardService(models.AbstractModel):
         result['stages'] = stages
         result['domains'] = {
             'all': list(active_scope),
+            'base_scope': list(base_scope),
             'completed': list(active_scope & sdoms['completed']),
             'in_progress': list(active_scope & sdoms['in_progress']),
             'pending': list(active_scope & sdoms['pending']),
@@ -830,7 +1095,6 @@ class CeoDashboardService(models.AbstractModel):
                 grouped_states.get('cancel', 0),
             )
 
-        # stock.picking
         return (
             grouped_states.get('done', 0),
             grouped_states.get('assigned', 0),
@@ -843,7 +1107,44 @@ class CeoDashboardService(models.AbstractModel):
         )
 
     @api.model
-    def _collect_stage_distribution(self, model_obj, model_key, active_scope, groupby_field):
+    def _translate_selection_state(self, model_key, raw_val, fallback_label, lang):
+        if lang != 'ar':
+            return fallback_label
+        ar_map = {
+            'sale.order': {
+                'draft': 'عرض سعر مبدئي',
+                'sent': 'عرض سعر مرسل',
+                'sale': 'أمر بيع مؤكد',
+                'cancel': 'ملغى',
+            },
+            'purchase.order': {
+                'draft': 'طلب عرض سعر',
+                'sent': 'طلب مرسل للمورد',
+                'to approve': 'بانتظار الاعتماد',
+                'purchase': 'أمر شراء مؤكد',
+                'cancel': 'ملغى',
+            },
+            'stock.picking': {
+                'draft': 'مسودة تحويل',
+                'waiting': 'بانتظار عملية مرتبطة',
+                'confirmed': 'بانتظار توفر المخزون',
+                'assigned': 'جاهز للتنفيذ',
+                'done': 'منفذ ومكتمل',
+                'cancel': 'ملغى',
+            },
+            'project.task': {
+                '01_in_progress': 'قيد التنفيذ',
+                '02_changes_requested': 'مطلوب تعديلات',
+                '03_approved': 'معتمد',
+                '04_waiting_normal': 'بانتظار إجراء',
+                '1_done': 'مكتمل',
+                '1_canceled': 'ملغى',
+            },
+        }
+        return ar_map.get(model_key, {}).get(raw_val, fallback_label)
+
+    @api.model
+    def _collect_stage_distribution(self, model_obj, model_key, active_scope, groupby_field, lang='ar'):
         stages = []
         field = model_obj._fields.get(groupby_field)
         if field is None or not model_obj.has_field_access(field, 'read'):
@@ -864,11 +1165,17 @@ class CeoDashboardService(models.AbstractModel):
                     stage_dom = active_scope & Domain(groupby_field, '=', group_val.id)
                     sort_key = group_val.id
                 else:
-                    stage_label = _("Unstaged")
+                    stage_label = self._txt(lang, 'غير مصنف بمرحلة', 'Unstaged')
                     stage_dom = active_scope & Domain(groupby_field, '=', False)
                     sort_key = 0
             else:
-                stage_label = selection_labels.get(group_val, str(group_val or _("Unspecified")))
+                raw_label = selection_labels.get(
+                    group_val,
+                    str(group_val or self._txt(lang, 'غير محدد', 'Unspecified')),
+                )
+                stage_label = self._translate_selection_state(
+                    model_key, group_val, raw_label, lang
+                )
                 stage_dom = active_scope & Domain(groupby_field, '=', group_val)
                 sort_key = str(group_val or '')
 
@@ -888,21 +1195,25 @@ class CeoDashboardService(models.AbstractModel):
     # -------------------------------------------------------------------------
 
     @api.model
-    def _resolve_aggregate_unavailable_state(self, operational_results):
-        """Determine exact reason when zero operational sources yielded records."""
+    def _resolve_aggregate_unavailable_state(self, operational_results, lang='ar'):
         if not operational_results:
             return (
                 STATE_NOT_INSTALLED,
-                _("No operational Odoo applications are installed."),
+                self._txt(
+                    lang,
+                    'لا توجد تطبيقات أعمال تشغيلية مثبتة حالياً.',
+                    'No operational business applications are currently installed.',
+                ),
             )
 
         states = [res['state'] for res in operational_results.values()]
         if all(st == STATE_NOT_INSTALLED for st in states):
             return (
                 STATE_NOT_INSTALLED,
-                _(
-                    "Operational applications (CRM, Project, Sales, Purchase, Inventory) "
-                    "are not installed in this database."
+                self._txt(
+                    lang,
+                    'تطبيقات العمليات (المبيعات، المشتريات، المخزون، المشاريع، علاقات العملاء) غير مثبتة في قاعدة البيانات الحالية.',
+                    'Operational applications (CRM, Project, Sales, Purchase, Inventory) are not installed in this database.',
                 ),
             )
         if any(st == STATE_MISSING_FIELDS for st in states) and not any(
@@ -915,9 +1226,11 @@ class CeoDashboardService(models.AbstractModel):
             ]
             return (
                 STATE_MISSING_FIELDS,
-                _(
-                    "Records exist in %(models)s, but required fields are missing or restricted.",
-                    models=", ".join(missing_models),
+                self._txt(
+                    lang,
+                    'توجد سجلات في %(models)s، لكن الحقول المطلوبة مفقودة أو مقيدة الصلاحية.',
+                    'Records exist in %(models)s, but required fields are missing or restricted.',
+                    models='، '.join(missing_models) if lang == 'ar' else ', '.join(missing_models),
                 ),
             )
         if any(st == STATE_NOT_RELIABLE for st in states) and not any(
@@ -925,14 +1238,22 @@ class CeoDashboardService(models.AbstractModel):
         ):
             return (
                 STATE_NOT_RELIABLE,
-                _("Your user account does not have read permission on installed operational models."),
+                self._txt(
+                    lang,
+                    'حساب المستخدم الحالي لا يملك صلاحية قراءة النماذج التشغيلية المثبتة.',
+                    'Your user account does not have read permission on installed operational models.',
+                ),
             )
 
         any_scope_empty = any(res.get('scope_empty') for res in operational_results.values())
         if any_scope_empty:
             return (
                 STATE_NO_RECORDS,
-                _("No operational records match the currently selected filter criteria."),
+                self._txt(
+                    lang,
+                    'لا توجد سجلات تشغيلية تطابق محددات التصفية المختارة حالياً.',
+                    'No operational records match the currently selected filter criteria.',
+                ),
             )
 
         installed_labels = [
@@ -940,28 +1261,40 @@ class CeoDashboardService(models.AbstractModel):
             for res in operational_results.values()
             if res['readiness']['installed'] and res['readiness']['accessible']
         ]
+        sep = '، ' if lang == 'ar' else ', '
         return (
             STATE_NO_RECORDS,
-            _(
-                "Installed module(s) (%(apps)s) currently contain zero operational records.",
-                apps=", ".join(dict.fromkeys(installed_labels)),
+            self._txt(
+                lang,
+                'التطبيقات المثبتة (%(apps)s) لا تحتوي على أي سجلات تشغيلية حتى الآن.',
+                'Installed module(s) (%(apps)s) currently contain zero operational records.',
+                apps=sep.join(dict.fromkeys(installed_labels)),
             ),
         )
 
     @api.model
-    def _build_executive_kpis(self, operational_results, normalized_filters):
+    def _build_executive_kpis(self, operational_results, normalized_filters, lang='ar'):
         active_sources = [
             res for res in operational_results.values() if res['state'] == STATE_AVAILABLE
         ]
 
+        kpi_titles = {
+            'total_operations': self._txt(lang, 'إجمالي العمليات', 'Total Operations'),
+            'completed_operations': self._txt(lang, 'العمليات المكتملة', 'Completed Operations'),
+            'in_progress_operations': self._txt(lang, 'قيد التنفيذ', 'In Progress'),
+            'pending_operations': self._txt(lang, 'بانتظار الإجراء', 'Pending'),
+            'delayed_operations': self._txt(lang, 'العمليات المتأخرة', 'Delayed Operations'),
+            'completion_rate': self._txt(lang, 'معدل الإنجاز', 'Completion Rate'),
+        }
+
         if not active_sources:
             unavail_state, unavail_reason = self._resolve_aggregate_unavailable_state(
-                operational_results
+                operational_results, lang
             )
             return [
                 self._make_kpi_card(
                     key='total_operations',
-                    title=_("Total Operations"),
+                    title=kpi_titles['total_operations'],
                     icon='deployed_code',
                     state=unavail_state,
                     value=None,
@@ -969,10 +1302,11 @@ class CeoDashboardService(models.AbstractModel):
                     unit='count',
                     subtitle=unavail_reason,
                     contributing_sources=[],
+                    lang=lang,
                 ),
                 self._make_kpi_card(
                     key='completed_operations',
-                    title=_("Completed Operations"),
+                    title=kpi_titles['completed_operations'],
                     icon='check_circle',
                     state=unavail_state,
                     value=None,
@@ -980,10 +1314,11 @@ class CeoDashboardService(models.AbstractModel):
                     unit='count',
                     subtitle=unavail_reason,
                     contributing_sources=[],
+                    lang=lang,
                 ),
                 self._make_kpi_card(
                     key='in_progress_operations',
-                    title=_("In Progress"),
+                    title=kpi_titles['in_progress_operations'],
                     icon='autorenew',
                     state=unavail_state,
                     value=None,
@@ -991,10 +1326,11 @@ class CeoDashboardService(models.AbstractModel):
                     unit='count',
                     subtitle=unavail_reason,
                     contributing_sources=[],
+                    lang=lang,
                 ),
                 self._make_kpi_card(
                     key='pending_operations',
-                    title=_("Pending"),
+                    title=kpi_titles['pending_operations'],
                     icon='hourglass_empty',
                     state=unavail_state,
                     value=None,
@@ -1002,10 +1338,11 @@ class CeoDashboardService(models.AbstractModel):
                     unit='count',
                     subtitle=unavail_reason,
                     contributing_sources=[],
+                    lang=lang,
                 ),
                 self._make_kpi_card(
                     key='delayed_operations',
-                    title=_("Delayed Operations"),
+                    title=kpi_titles['delayed_operations'],
                     icon='warning',
                     state=unavail_state,
                     value=None,
@@ -1013,10 +1350,11 @@ class CeoDashboardService(models.AbstractModel):
                     unit='count',
                     subtitle=unavail_reason,
                     contributing_sources=[],
+                    lang=lang,
                 ),
                 self._make_kpi_card(
                     key='completion_rate',
-                    title=_("Completion Rate"),
+                    title=kpi_titles['completion_rate'],
                     icon='pie_chart',
                     state=unavail_state,
                     value=None,
@@ -1024,6 +1362,7 @@ class CeoDashboardService(models.AbstractModel):
                     unit='percentage',
                     subtitle=unavail_reason,
                     contributing_sources=[],
+                    lang=lang,
                 ),
             ]
 
@@ -1040,31 +1379,42 @@ class CeoDashboardService(models.AbstractModel):
 
         source_names = [s['label'] for s in active_sources]
         single_source = active_sources[0] if len(active_sources) == 1 else None
+        sep = '، ' if lang == 'ar' else ', '
+
+        bucket_titles = {
+            'all': self._txt(lang, 'كافة السجلات', 'All'),
+            'completed': self._txt(lang, 'المكتملة', 'Completed'),
+            'in_progress': self._txt(lang, 'قيد التنفيذ', 'In Progress'),
+            'pending': self._txt(lang, 'بانتظار الإجراء', 'Pending'),
+            'delayed': self._txt(lang, 'المتأخرة', 'Delayed'),
+        }
 
         def drilldown_for(bucket):
             if not single_source:
                 return None
             return {
-                'name': f"{single_source['label']} — {bucket.replace('_', ' ').title()}",
+                'name': f"{single_source['label']} — {bucket_titles.get(bucket, bucket)}",
                 'res_model': single_source['model'],
                 'domain': single_source['domains'].get(bucket, []),
             }
 
-        # Delayed KPI reliability check:
-        # 1) If no deadline field exists on active source(s) -> missing_fields
-        # 2) If open operations exist, yet ZERO open records have a deadline date set -> not_reliable
-        #    (prevents displaying a misleading "0 Delayed" when deadlines are unconfigured!)
         if not any_deadline_field:
             delayed_state = STATE_MISSING_FIELDS
             delayed_val = None
             delayed_fmt = None
-            delayed_sub = _("Active operational model(s) do not expose a readable deadline field.")
+            delayed_sub = self._txt(
+                lang,
+                'النماذج التشغيلية النشطة لا توفر حقل موعد استحقاق قابل للقراءة.',
+                'Active operational model(s) do not expose a readable deadline field.',
+            )
         elif open_ops > 0 and scheduled_open_ops == 0:
             delayed_state = STATE_NOT_RELIABLE
             delayed_val = None
             delayed_fmt = None
-            delayed_sub = _(
-                "%(open)s open record(s) exist, but none have a deadline date populated.",
+            delayed_sub = self._txt(
+                lang,
+                'يوجد %(open)s سجل مفتوح، ولكن لم يتم تحديد تاريخ استحقاق لأي منها.',
+                '%(open)s open record(s) exist, but none have a deadline date populated.',
                 open=open_ops,
             )
         else:
@@ -1072,31 +1422,37 @@ class CeoDashboardService(models.AbstractModel):
             delayed_val = delayed_ops
             delayed_fmt = f"{delayed_ops:,}"
             if open_ops == 0:
-                delayed_sub = _("All active records are closed — 0 open items overdue.")
+                delayed_sub = self._txt(
+                    lang,
+                    'جميع السجلات النشطة مغلقة — لا توجد عناصر مفتوحة متأخرة.',
+                    'All active records are closed — 0 open items overdue.',
+                )
             else:
-                delayed_sub = _(
-                    "%(delayed)s overdue out of %(sched)s deadline-scheduled open record(s).",
+                delayed_sub = self._txt(
+                    lang,
+                    '%(delayed)s سجل متأخر من أصل %(sched)s سجل مفتوح مرتبط بموعد استحقاق.',
+                    '%(delayed)s overdue out of %(sched)s deadline-scheduled open record(s).',
                     delayed=delayed_ops,
                     sched=scheduled_open_ops,
                 )
 
-        # Completion Rate reliability check:
-        # 1) If user is filtering by a single lifecycle status -> ratio is not applicable
-        # 2) If all matching records are cancelled (evaluable_ops == 0) -> not_reliable
         if normalized_filters['status'] != 'all':
             rate_state = STATE_NOT_RELIABLE
             rate_val = None
             rate_fmt = None
-            rate_sub = _(
-                "Completion rate is not applicable while filtering by a single status (%(status)s).",
-                status=normalized_filters['status'].replace('_', ' '),
+            rate_sub = self._txt(
+                lang,
+                'معدل الإنجاز غير قابل للتطبيق عند التصفية بحالة منفردة.',
+                'Completion rate is not applicable while filtering by a single status.',
             )
         elif evaluable_ops <= 0:
             rate_state = STATE_NOT_RELIABLE
             rate_val = None
             rate_fmt = None
-            rate_sub = _(
-                "All %(total)s matching record(s) are cancelled; completion rate cannot be calculated.",
+            rate_sub = self._txt(
+                lang,
+                'جميع السجلات المطابقة (%(total)s) ملغاة؛ لا يمكن احتساب معدل الإنجاز.',
+                'All %(total)s matching record(s) are cancelled; completion rate cannot be calculated.',
                 total=total_ops,
             )
         else:
@@ -1104,12 +1460,19 @@ class CeoDashboardService(models.AbstractModel):
             rate_val = round((completed_ops / evaluable_ops) * 100.0, 1)
             rate_fmt = f"{rate_val:.1f}%"
             excl_note = (
-                _(" (excluding %(canc)s cancelled)", canc=cancelled_ops)
+                self._txt(
+                    lang,
+                    ' (باستثناء %(canc)s ملغى)',
+                    ' (excluding %(canc)s cancelled)',
+                    canc=cancelled_ops,
+                )
                 if cancelled_ops
-                else ""
+                else ''
             )
-            rate_sub = _(
-                "%(comp)s completed of %(eval)s active/closed record(s)%(note)s.",
+            rate_sub = self._txt(
+                lang,
+                '%(comp)s مكتمل من أصل %(eval)s سجل تشغيلي فعلي%(note)s.',
+                '%(comp)s completed of %(eval)s active/closed record(s)%(note)s.',
                 comp=completed_ops,
                 eval=evaluable_ops,
                 note=excl_note,
@@ -1118,59 +1481,77 @@ class CeoDashboardService(models.AbstractModel):
         return [
             self._make_kpi_card(
                 key='total_operations',
-                title=_("Total Operations"),
+                title=kpi_titles['total_operations'],
                 icon='deployed_code',
                 state=STATE_AVAILABLE,
                 value=total_ops,
                 formatted_value=f"{total_ops:,}",
                 unit='count',
-                subtitle=_(
-                    "Aggregated across %(count)s active operational source(s): %(sources)s.",
+                subtitle=self._txt(
+                    lang,
+                    'مجمّع من %(count)s مصدر تشغيلي نشط: %(sources)s.',
+                    'Aggregated across %(count)s active operational source(s): %(sources)s.',
                     count=len(active_sources),
-                    sources=", ".join(source_names),
+                    sources=sep.join(source_names),
                 ),
                 contributing_sources=source_names,
                 action=drilldown_for('all'),
+                lang=lang,
             ),
             self._make_kpi_card(
                 key='completed_operations',
-                title=_("Completed Operations"),
+                title=kpi_titles['completed_operations'],
                 icon='check_circle',
                 state=STATE_AVAILABLE,
                 value=completed_ops,
                 formatted_value=f"{completed_ops:,}",
                 unit='count',
-                subtitle=_("Won opportunities, completed tasks, confirmed orders, and done transfers."),
+                subtitle=self._txt(
+                    lang,
+                    'الفرص الرابحة، المهام المنجزة، الأوامر المؤكدة، والتحويلات المنفذة.',
+                    'Won opportunities, completed tasks, confirmed orders, and done transfers.',
+                ),
                 contributing_sources=source_names,
                 action=drilldown_for('completed'),
+                lang=lang,
             ),
             self._make_kpi_card(
                 key='in_progress_operations',
-                title=_("In Progress"),
+                title=kpi_titles['in_progress_operations'],
                 icon='autorenew',
                 state=STATE_AVAILABLE,
                 value=in_progress_ops,
                 formatted_value=f"{in_progress_ops:,}",
                 unit='count',
-                subtitle=_("Operations actively advancing through qualified stages, sent quotes, or ready transfers."),
+                subtitle=self._txt(
+                    lang,
+                    'العمليات الجارية عبر المراحل المؤهلة، العروض المرسلة، والتحويلات الجاهزة.',
+                    'Operations actively advancing through qualified stages, sent quotes, or ready transfers.',
+                ),
                 contributing_sources=source_names,
                 action=drilldown_for('in_progress'),
+                lang=lang,
             ),
             self._make_kpi_card(
                 key='pending_operations',
-                title=_("Pending"),
+                title=kpi_titles['pending_operations'],
                 icon='hourglass_empty',
                 state=STATE_AVAILABLE,
                 value=pending_ops,
                 formatted_value=f"{pending_ops:,}",
                 unit='count',
-                subtitle=_("Draft quotations/RFQs, waiting tasks, unreserved transfers, and approval queues."),
+                subtitle=self._txt(
+                    lang,
+                    'مسودات العروض وطلبات الشراء، المهام بالانتظار، وطوابير الاعتماد.',
+                    'Draft quotations/RFQs, waiting tasks, unreserved transfers, and approval queues.',
+                ),
                 contributing_sources=source_names,
                 action=drilldown_for('pending'),
+                lang=lang,
             ),
             self._make_kpi_card(
                 key='delayed_operations',
-                title=_("Delayed Operations"),
+                title=kpi_titles['delayed_operations'],
                 icon='warning',
                 state=delayed_state,
                 value=delayed_val,
@@ -1179,10 +1560,11 @@ class CeoDashboardService(models.AbstractModel):
                 subtitle=delayed_sub,
                 contributing_sources=source_names,
                 action=drilldown_for('delayed') if delayed_state == STATE_AVAILABLE else None,
+                lang=lang,
             ),
             self._make_kpi_card(
                 key='completion_rate',
-                title=_("Completion Rate"),
+                title=kpi_titles['completion_rate'],
                 icon='pie_chart',
                 state=rate_state,
                 value=rate_val,
@@ -1190,6 +1572,7 @@ class CeoDashboardService(models.AbstractModel):
                 unit='percentage',
                 subtitle=rate_sub,
                 contributing_sources=source_names,
+                lang=lang,
             ),
         ]
 
@@ -1206,13 +1589,14 @@ class CeoDashboardService(models.AbstractModel):
         subtitle,
         contributing_sources,
         action=None,
+        lang='ar',
     ):
         return {
             'key': key,
             'title': title,
             'icon': icon,
             'state': state,
-            'state_label': self._get_state_labels()[state],
+            'state_label': self._get_state_labels(lang)[state],
             'value': value,
             'formatted_value': formatted_value,
             'unit': unit,
@@ -1222,29 +1606,638 @@ class CeoDashboardService(models.AbstractModel):
         }
 
     # -------------------------------------------------------------------------
+    # Business Domain Highlights (Sales, Purchase, Inventory/Stock, CRM, Projects)
+    # -------------------------------------------------------------------------
+
+    @api.model
+    def _build_domain_highlights(
+        self,
+        operational_results,
+        companies,
+        active_company,
+        date_window,
+        today_date,
+        today_str,
+        today_start_str,
+        now_str,
+        lang='ar',
+    ):
+        state_labels = self._get_state_labels(lang)
+        company_currency = active_company.currency_id
+        cards = []
+
+        # 1. Sales Totals & Order Counts
+        cards.append(
+            self._build_sales_highlight(
+                companies, active_company, company_currency, date_window, today_date, state_labels, lang
+            )
+        )
+        # 2. Purchase Totals & Order Counts
+        cards.append(
+            self._build_purchase_highlight(
+                companies, active_company, company_currency, date_window, today_date, state_labels, lang
+            )
+        )
+        # 3. Inventory Transfers, Stock Movements & Product Availability
+        cards.append(
+            self._build_inventory_highlight(
+                companies, date_window, state_labels, lang
+            )
+        )
+        # 4. CRM Opportunities & Pipeline
+        cards.append(
+            self._build_crm_highlight(
+                companies, active_company, company_currency, date_window, today_date, state_labels, lang
+            )
+        )
+        # 5. Projects & Tasks
+        cards.append(
+            self._build_project_highlight(
+                companies, date_window, now_str, state_labels, lang
+            )
+        )
+        return cards
+
+    @api.model
+    def _build_sales_highlight(
+        self, companies, active_company, company_currency, date_window, today_date, state_labels, lang
+    ):
+        title = self._txt(lang, 'المبيعات والإيرادات المؤكدة', 'Sales & Confirmed Revenue')
+        if 'sale.order' not in self.env:
+            return {
+                'key': 'sales',
+                'title': title,
+                'icon': 'shopping_cart',
+                'state': STATE_NOT_INSTALLED,
+                'state_label': state_labels[STATE_NOT_INSTALLED],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'تطبيق المبيعات غير مثبت', 'Sales app not installed'),
+                'metrics': [],
+                'action': None,
+            }
+        Sale = self.env['sale.order']
+        if not Sale.has_access('read'):
+            return {
+                'key': 'sales',
+                'title': title,
+                'icon': 'shopping_cart',
+                'state': STATE_NOT_RELIABLE,
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'صلاحية قراءة المبيعات مقيدة', 'Sales read access restricted'),
+                'metrics': [],
+                'action': None,
+            }
+
+        comp_dom = self._build_company_domain(Sale, companies, company_optional=False)
+        date_dom = self._build_date_domain(Sale, 'date_order', date_window)
+        scope = comp_dom & date_dom
+        total_orders = Sale.search_count(scope)
+        if total_orders == 0:
+            return {
+                'key': 'sales',
+                'title': title,
+                'icon': 'shopping_cart',
+                'state': STATE_NO_RECORDS,
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'لا توجد أوامر مبيعات في النطاق الحالي', 'No sales orders in active scope'),
+                'metrics': [],
+                'action': {'name': title, 'res_model': 'sale.order', 'domain': list(scope)},
+            }
+
+        grouped = {
+            st: cnt for st, cnt in Sale._read_group(scope, ['state'], ['__count'])
+        }
+        confirmed_cnt = grouped.get('sale', 0)
+        quote_cnt = grouped.get('draft', 0) + grouped.get('sent', 0)
+        confirmed_dom = scope & Domain('state', '=', 'sale')
+        quote_dom = scope & Domain('state', 'in', ['draft', 'sent'])
+
+        confirmed_rev = self._sum_monetary_by_currency(
+            Sale, confirmed_dom, 'amount_total', 'currency_id', company_currency, active_company, today_date
+        )
+        quote_val = self._sum_monetary_by_currency(
+            Sale, quote_dom, 'amount_total', 'currency_id', company_currency, active_company, today_date
+        )
+
+        metrics = [
+            {
+                'label': self._txt(lang, 'أوامر مؤكدة', 'Confirmed Orders'),
+                'value': f"{confirmed_cnt:,}",
+            },
+            {
+                'label': self._txt(lang, 'عروض أسعار مفتوحة', 'Open Quotations'),
+                'value': f"{quote_cnt:,}",
+            },
+        ]
+        if quote_val is not None:
+            metrics.append({
+                'label': self._txt(lang, 'قيمة العروض المفتوحة', 'Open Quote Value'),
+                'value': self._format_money(quote_val, company_currency, lang),
+            })
+
+        return {
+            'key': 'sales',
+            'title': title,
+            'icon': 'shopping_cart',
+            'state': STATE_AVAILABLE,
+            'state_label': state_labels[STATE_AVAILABLE],
+            'raw_amount': confirmed_rev,
+            'confirmed_count': confirmed_cnt,
+            'quotation_count': quote_cnt,
+            'headline_value': (
+                self._format_money(confirmed_rev, company_currency, lang)
+                if confirmed_rev is not None
+                else f"{confirmed_cnt:,}"
+            ),
+            'headline_label': self._txt(
+                lang,
+                'إجمالي أوامر البيع المؤكدة بعملة الشركة',
+                'Confirmed sales order total in company currency',
+            ),
+            'metrics': metrics,
+            'action': {
+                'name': title,
+                'res_model': 'sale.order',
+                'domain': list(confirmed_dom if confirmed_cnt else scope),
+            },
+        }
+
+    @api.model
+    def _build_purchase_highlight(
+        self, companies, active_company, company_currency, date_window, today_date, state_labels, lang
+    ):
+        title = self._txt(lang, 'المشتريات والتوريد', 'Procurement & Purchases')
+        if 'purchase.order' not in self.env:
+            return {
+                'key': 'purchases',
+                'title': title,
+                'icon': 'local_shipping',
+                'state': STATE_NOT_INSTALLED,
+                'state_label': state_labels[STATE_NOT_INSTALLED],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'تطبيق المشتريات غير مثبت', 'Purchase app not installed'),
+                'metrics': [],
+                'action': None,
+            }
+        PO = self.env['purchase.order']
+        if not PO.has_access('read'):
+            return {
+                'key': 'purchases',
+                'title': title,
+                'icon': 'local_shipping',
+                'state': STATE_NOT_RELIABLE,
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'صلاحية قراءة المشتريات مقيدة', 'Purchase read access restricted'),
+                'metrics': [],
+                'action': None,
+            }
+
+        comp_dom = self._build_company_domain(PO, companies, company_optional=False)
+        date_dom = self._build_date_domain(PO, 'date_order', date_window)
+        scope = comp_dom & date_dom
+        total_pos = PO.search_count(scope)
+        if total_pos == 0:
+            return {
+                'key': 'purchases',
+                'title': title,
+                'icon': 'local_shipping',
+                'state': STATE_NO_RECORDS,
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'لا توجد أوامر شراء في النطاق الحالي', 'No purchase orders in active scope'),
+                'metrics': [],
+                'action': {'name': title, 'res_model': 'purchase.order', 'domain': list(scope)},
+            }
+
+        grouped = {
+            st: cnt for st, cnt in PO._read_group(scope, ['state'], ['__count'])
+        }
+        confirmed_cnt = grouped.get('purchase', 0)
+        rfq_cnt = grouped.get('draft', 0) + grouped.get('sent', 0)
+        approve_cnt = grouped.get('to approve', 0)
+        confirmed_dom = scope & Domain('state', '=', 'purchase')
+
+        confirmed_spend = self._sum_monetary_by_currency(
+            PO, confirmed_dom, 'amount_total', 'currency_id', company_currency, active_company, today_date
+        )
+
+        metrics = [
+            {
+                'label': self._txt(lang, 'أوامر شراء مؤكدة', 'Confirmed POs'),
+                'value': f"{confirmed_cnt:,}",
+            },
+            {
+                'label': self._txt(lang, 'طلبات عروض أسعار', 'Open RFQs'),
+                'value': f"{rfq_cnt:,}",
+            },
+            {
+                'label': self._txt(lang, 'بانتظار الاعتماد', 'Awaiting Approval'),
+                'value': f"{approve_cnt:,}",
+            },
+        ]
+
+        return {
+            'key': 'purchases',
+            'title': title,
+            'icon': 'local_shipping',
+            'state': STATE_AVAILABLE,
+            'state_label': state_labels[STATE_AVAILABLE],
+            'raw_amount': confirmed_spend,
+            'confirmed_count': confirmed_cnt,
+            'rfq_count': rfq_cnt,
+            'to_approve_count': approve_cnt,
+            'headline_value': (
+                self._format_money(confirmed_spend, company_currency, lang)
+                if confirmed_spend is not None
+                else f"{confirmed_cnt:,}"
+            ),
+            'headline_label': self._txt(
+                lang,
+                'إجمالي أوامر الشراء المؤكدة بعملة الشركة',
+                'Confirmed purchase spend in company currency',
+            ),
+            'metrics': metrics,
+            'action': {
+                'name': title,
+                'res_model': 'purchase.order',
+                'domain': list(confirmed_dom if confirmed_cnt else scope),
+            },
+        }
+
+    @api.model
+    def _build_inventory_highlight(self, companies, date_window, state_labels, lang):
+        title = self._txt(lang, 'المخزون وحركة الأصناف وتوفرها', 'Inventory, Movements & Availability')
+        if 'stock.picking' not in self.env:
+            return {
+                'key': 'inventory',
+                'title': title,
+                'icon': 'inventory_2',
+                'state': STATE_NOT_INSTALLED,
+                'state_label': state_labels[STATE_NOT_INSTALLED],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'تطبيق المخزون غير مثبت', 'Inventory app not installed'),
+                'metrics': [],
+                'action': None,
+            }
+
+        Picking = self.env['stock.picking']
+        if not Picking.has_access('read'):
+            return {
+                'key': 'inventory',
+                'title': title,
+                'icon': 'inventory_2',
+                'state': STATE_NOT_RELIABLE,
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'صلاحية قراءة المخزون مقيدة', 'Inventory read access restricted'),
+                'metrics': [],
+                'action': None,
+            }
+
+        pick_comp = self._build_company_domain(Picking, companies, company_optional=True)
+        pick_date = self._build_date_domain(Picking, 'scheduled_date', date_window)
+        pick_scope = pick_comp & pick_date
+        pick_total = Picking.search_count(pick_scope)
+
+        # Stock Movements (stock.move)
+        move_done = None
+        move_open = None
+        if 'stock.move' in self.env and self.env['stock.move'].has_access('read'):
+            Move = self.env['stock.move']
+            move_comp = self._build_company_domain(Move, companies, company_optional=True)
+            move_date = self._build_date_domain(Move, 'date', date_window)
+            move_grouped = {
+                st: cnt
+                for st, cnt in Move._read_group(move_comp & move_date, ['state'], ['__count'])
+            }
+            move_done = move_grouped.get('done', 0)
+            move_open = sum(
+                cnt for st, cnt in move_grouped.items() if st not in {'done', 'cancel'}
+            )
+
+        # Product Availability (product.product + stock.quant in internal locations)
+        storable_total = None
+        in_stock_products = None
+        out_of_stock_products = None
+        if (
+            'product.product' in self.env
+            and self.env['product.product'].has_access('read')
+            and 'stock.quant' in self.env
+            and self.env['stock.quant'].has_access('read')
+        ):
+            Product = self.env['product.product']
+            Quant = self.env['stock.quant']
+            prod_comp = self._build_company_domain(Product, companies, company_optional=True)
+            if 'is_storable' in Product._fields and Product.has_field_access(Product._fields['is_storable'], 'read'):
+                storable_dom = prod_comp & Domain('is_storable', '=', True)
+            else:
+                storable_dom = prod_comp & Domain('type', '=', 'consu')
+
+            storable_ids = Product.search(storable_dom).ids
+            storable_total = len(storable_ids)
+            if storable_total > 0 and 'quantity' in Quant._fields and Quant.has_field_access(Quant._fields['quantity'], 'read'):
+                quant_comp = self._build_company_domain(Quant, companies, company_optional=True)
+                quant_dom = (
+                    quant_comp
+                    & Domain('location_id.usage', '=', 'internal')
+                    & Domain('product_id', 'in', storable_ids)
+                )
+                positive_pids = {
+                    prod_rec.id
+                    for prod_rec, qty_sum in Quant._read_group(
+                        quant_dom, ['product_id'], ['quantity:sum']
+                    )
+                    if prod_rec and (qty_sum or 0.0) > 0
+                }
+                in_stock_products = len(positive_pids)
+                out_of_stock_products = storable_total - in_stock_products
+
+        if pick_total == 0 and not move_done and not move_open and not storable_total:
+            return {
+                'key': 'inventory',
+                'title': title,
+                'icon': 'inventory_2',
+                'state': STATE_NO_RECORDS,
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'لا توجد حركات مخزنية أو أصناف مخزنة بعد', 'No transfers, stock moves, or storable products yet'),
+                'metrics': [],
+                'action': {'name': title, 'res_model': 'stock.picking', 'domain': list(pick_scope)},
+            }
+
+        pick_grouped = {
+            st: cnt for st, cnt in Picking._read_group(pick_scope, ['state'], ['__count'])
+        }
+        ready_cnt = pick_grouped.get('assigned', 0)
+        done_cnt = pick_grouped.get('done', 0)
+
+        metrics = [
+            {
+                'label': self._txt(lang, 'تحويلات منفذة / جاهزة', 'Transfers Done / Ready'),
+                'value': f"{done_cnt:,} / {ready_cnt:,}",
+            },
+        ]
+        if move_done is not None:
+            metrics.append({
+                'label': self._txt(lang, 'حركات أصناف (منفذة / مفتوحة)', 'Stock Moves (Done / Open)'),
+                'value': f"{move_done:,} / {move_open:,}",
+            })
+        if in_stock_products is not None:
+            metrics.append({
+                'label': self._txt(lang, 'أصناف متوفرة / غير متوفرة', 'Products In-Stock / Out'),
+                'value': f"{in_stock_products:,} / {out_of_stock_products:,}",
+            })
+
+        return {
+            'key': 'inventory',
+            'title': title,
+            'icon': 'inventory_2',
+            'state': STATE_AVAILABLE,
+            'state_label': state_labels[STATE_AVAILABLE],
+            'transfers_total': pick_total,
+            'moves_done': move_done,
+            'moves_open': move_open,
+            'storable_products': storable_total,
+            'in_stock_products': in_stock_products,
+            'out_of_stock_products': out_of_stock_products,
+            'headline_value': f"{pick_total:,}",
+            'headline_label': self._txt(
+                lang,
+                'إجمالي أوامر التحويل المخزني في النطاق الحالي',
+                'Total inventory transfer orders in active scope',
+            ),
+            'metrics': metrics,
+            'action': {
+                'name': title,
+                'res_model': 'stock.picking',
+                'domain': list(pick_scope),
+            },
+        }
+
+    @api.model
+    def _build_crm_highlight(
+        self, companies, active_company, company_currency, date_window, today_date, state_labels, lang
+    ):
+        title = self._txt(lang, 'فرص الأعمال وتوقعات المبيعات', 'CRM Opportunities & Pipeline')
+        if 'crm.lead' not in self.env:
+            return {
+                'key': 'crm',
+                'title': title,
+                'icon': 'crisis_alert',
+                'state': STATE_NOT_INSTALLED,
+                'state_label': state_labels[STATE_NOT_INSTALLED],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'تطبيق إدارة علاقات العملاء غير مثبت', 'CRM app not installed'),
+                'metrics': [],
+                'action': None,
+            }
+        Lead = self.env['crm.lead']
+        if not Lead.has_access('read'):
+            return {
+                'key': 'crm',
+                'title': title,
+                'icon': 'crisis_alert',
+                'state': STATE_NOT_RELIABLE,
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'صلاحية قراءة الفرص البيعية مقيدة', 'CRM read access restricted'),
+                'metrics': [],
+                'action': None,
+            }
+
+        comp_dom = self._build_company_domain(Lead, companies, company_optional=True)
+        date_dom = self._build_date_domain(Lead, 'create_date', date_window)
+        scope = comp_dom & date_dom
+        total_leads = Lead.search_count(scope)
+        if total_leads == 0:
+            return {
+                'key': 'crm',
+                'title': title,
+                'icon': 'crisis_alert',
+                'state': STATE_NO_RECORDS,
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'لا توجد فرص بيعية مسجلة حالياً', 'No CRM leads or opportunities in scope'),
+                'metrics': [],
+                'action': {'name': title, 'res_model': 'crm.lead', 'domain': list(scope)},
+            }
+
+        sdoms = self._get_source_status_domains(
+            'crm.lead', Lead, ['date_deadline'], today_str='', today_start_str='', now_str=''
+        )
+        won_cnt = Lead.search_count(scope & sdoms['completed'])
+        open_dom = scope & sdoms['open']
+        open_cnt = Lead.search_count(open_dom)
+
+        expected_rev = self._sum_monetary_by_currency(
+            Lead, open_dom, 'expected_revenue', 'company_currency', company_currency, active_company, today_date
+        )
+
+        metrics = [
+            {
+                'label': self._txt(lang, 'فرص مفتوحة قيد المتابعة', 'Open Pipeline Items'),
+                'value': f"{open_cnt:,}",
+            },
+            {
+                'label': self._txt(lang, 'فرص رابحة ومغلقة', 'Won Opportunities'),
+                'value': f"{won_cnt:,}",
+            },
+        ]
+
+        return {
+            'key': 'crm',
+            'title': title,
+            'icon': 'crisis_alert',
+            'state': STATE_AVAILABLE,
+            'state_label': state_labels[STATE_AVAILABLE],
+            'open_count': open_cnt,
+            'won_count': won_cnt,
+            'expected_pipeline_revenue': expected_rev,
+            'headline_value': (
+                self._format_money(expected_rev, company_currency, lang)
+                if expected_rev is not None
+                else f"{open_cnt:,}"
+            ),
+            'headline_label': self._txt(
+                lang,
+                'الإيرادات المتوقعة للفرص المفتوحة',
+                'Expected revenue across open pipeline',
+            ),
+            'metrics': metrics,
+            'action': {'name': title, 'res_model': 'crm.lead', 'domain': list(scope)},
+        }
+
+    @api.model
+    def _build_project_highlight(self, companies, date_window, now_str, state_labels, lang):
+        title = self._txt(lang, 'المشاريع وتنفيذ المهام', 'Projects & Task Execution')
+        if 'project.task' not in self.env:
+            return {
+                'key': 'projects',
+                'title': title,
+                'icon': 'checklist',
+                'state': STATE_NOT_INSTALLED,
+                'state_label': state_labels[STATE_NOT_INSTALLED],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'تطبيق المشاريع غير مثبت', 'Project app not installed'),
+                'metrics': [],
+                'action': None,
+            }
+        Task = self.env['project.task']
+        if not Task.has_access('read'):
+            return {
+                'key': 'projects',
+                'title': title,
+                'icon': 'checklist',
+                'state': STATE_NOT_RELIABLE,
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'صلاحية قراءة المشاريع مقيدة', 'Project read access restricted'),
+                'metrics': [],
+                'action': None,
+            }
+
+        comp_dom = self._build_company_domain(Task, companies, company_optional=True)
+        date_dom = self._build_date_domain(Task, 'create_date', date_window)
+        scope = comp_dom & date_dom
+        total_tasks = Task.search_count(scope)
+
+        active_projects = None
+        if 'project.project' in self.env and self.env['project.project'].has_access('read'):
+            Proj = self.env['project.project']
+            p_comp = self._build_company_domain(Proj, companies, company_optional=True)
+            active_projects = Proj.search_count(p_comp)
+
+        if total_tasks == 0 and not active_projects:
+            return {
+                'key': 'projects',
+                'title': title,
+                'icon': 'checklist',
+                'state': STATE_NO_RECORDS,
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'headline_value': None,
+                'headline_label': self._txt(lang, 'لا توجد مشاريع أو مهام مسجلة حالياً', 'No projects or tasks in active scope'),
+                'metrics': [],
+                'action': {'name': title, 'res_model': 'project.task', 'domain': list(scope)},
+            }
+
+        grouped = {st: cnt for st, cnt in Task._read_group(scope, ['state'], ['__count'])}
+        done_cnt = grouped.get('1_done', 0)
+        open_cnt = sum(cnt for st, cnt in grouped.items() if st not in {'1_done', '1_canceled'})
+        overdue_cnt = 0
+        if 'date_deadline' in Task._fields and Task.has_field_access(Task._fields['date_deadline'], 'read'):
+            overdue_cnt = Task.search_count(
+                scope
+                & Domain('state', 'not in', ['1_done', '1_canceled'])
+                & Domain('date_deadline', '!=', False)
+                & Domain('date_deadline', '<', now_str)
+            )
+
+        metrics = []
+        if active_projects is not None:
+            metrics.append({
+                'label': self._txt(lang, 'مشاريع نشطة', 'Active Projects'),
+                'value': f"{active_projects:,}",
+            })
+        metrics.extend([
+            {
+                'label': self._txt(lang, 'مهام منجزة / مفتوحة', 'Tasks Done / Open'),
+                'value': f"{done_cnt:,} / {open_cnt:,}",
+            },
+            {
+                'label': self._txt(lang, 'مهام متجاوزة للموعد', 'Overdue Tasks'),
+                'value': f"{overdue_cnt:,}",
+            },
+        ])
+
+        return {
+            'key': 'projects',
+            'title': title,
+            'icon': 'checklist',
+            'state': STATE_AVAILABLE,
+            'state_label': state_labels[STATE_AVAILABLE],
+            'active_projects': active_projects,
+            'tasks_total': total_tasks,
+            'tasks_done': done_cnt,
+            'tasks_open': open_cnt,
+            'tasks_overdue': overdue_cnt,
+            'headline_value': f"{total_tasks:,}",
+            'headline_label': self._txt(
+                lang,
+                'إجمالي مهام المشاريع ضمن النطاق النشط',
+                'Total project tasks in active scope',
+            ),
+            'metrics': metrics,
+            'action': {'name': title, 'res_model': 'project.task', 'domain': list(scope)},
+        }
+
+    # -------------------------------------------------------------------------
     # Charts Builder (Rendered ONLY When Real Verified Data Exists)
     # -------------------------------------------------------------------------
 
     @api.model
-    def _build_charts(self, operational_results, normalized_filters):
+    def _build_charts(self, operational_results, normalized_filters, lang='ar'):
+        state_labels = self._get_state_labels(lang)
         active_sources = [
             res for res in operational_results.values() if res['state'] == STATE_AVAILABLE
         ]
         if not active_sources:
             unavail_state, unavail_reason = self._resolve_aggregate_unavailable_state(
-                operational_results
+                operational_results, lang
             )
             return {
                 'workflow_distribution': {
                     'state': unavail_state,
-                    'state_label': self._get_state_labels()[unavail_state],
+                    'state_label': state_labels[unavail_state],
                     'reason': unavail_reason,
                     'lifecycle_series': [],
                     'stage_rows': [],
                 },
                 'module_volume': {
                     'state': unavail_state,
-                    'state_label': self._get_state_labels()[unavail_state],
+                    'state_label': state_labels[unavail_state],
                     'reason': unavail_reason,
                     'items': [],
                 },
@@ -1257,14 +2250,32 @@ class CeoDashboardService(models.AbstractModel):
         total = sum(s['metrics']['total'] for s in active_sources)
 
         lifecycle_series = [
-            {'key': 'completed', 'label': _("Completed"), 'count': completed, 'color': '#059669'},
-            {'key': 'in_progress', 'label': _("In Progress"), 'count': in_progress, 'color': '#2563eb'},
-            {'key': 'pending', 'label': _("Pending"), 'count': pending, 'color': '#d97706'},
+            {
+                'key': 'completed',
+                'label': self._txt(lang, 'مكتمل', 'Completed'),
+                'count': completed,
+                'color': '#059669',
+            },
+            {
+                'key': 'in_progress',
+                'label': self._txt(lang, 'قيد التنفيذ', 'In Progress'),
+                'count': in_progress,
+                'color': '#2563eb',
+            },
+            {
+                'key': 'pending',
+                'label': self._txt(lang, 'بانتظار الإجراء', 'Pending'),
+                'count': pending,
+                'color': '#d97706',
+            },
         ]
         if cancelled > 0:
-            lifecycle_series.append(
-                {'key': 'cancelled', 'label': _("Cancelled"), 'count': cancelled, 'color': '#64748b'}
-            )
+            lifecycle_series.append({
+                'key': 'cancelled',
+                'label': self._txt(lang, 'ملغى', 'Cancelled'),
+                'count': cancelled,
+                'color': '#64748b',
+            })
 
         stage_rows = []
         for src in active_sources:
@@ -1299,9 +2310,11 @@ class CeoDashboardService(models.AbstractModel):
         return {
             'workflow_distribution': {
                 'state': STATE_AVAILABLE,
-                'state_label': self._get_state_labels()[STATE_AVAILABLE],
-                'reason': _(
-                    "Verified workflow distribution across %(total)s real record(s).",
+                'state_label': state_labels[STATE_AVAILABLE],
+                'reason': self._txt(
+                    lang,
+                    'توزيع فعلي لمراحل سير العمل عبر %(total)s سجل موثق.',
+                    'Verified workflow distribution across %(total)s real record(s).',
                     total=total,
                 ),
                 'total': total,
@@ -1310,9 +2323,11 @@ class CeoDashboardService(models.AbstractModel):
             },
             'module_volume': {
                 'state': STATE_AVAILABLE,
-                'state_label': self._get_state_labels()[STATE_AVAILABLE],
-                'reason': _(
-                    "Real operational volume across %(count)s active business module(s).",
+                'state_label': state_labels[STATE_AVAILABLE],
+                'reason': self._txt(
+                    lang,
+                    'حجم العمليات الفعلي عبر %(count)s قطاع تشغيلي نشط.',
+                    'Real operational volume across %(count)s active business module(s).',
                     count=len(module_items),
                 ),
                 'items': module_items,
@@ -1325,8 +2340,9 @@ class CeoDashboardService(models.AbstractModel):
 
     @api.model
     def _build_operational_alerts(
-        self, operational_results, supporting_results, companies, today_str, now_str
+        self, operational_results, supporting_results, companies, today_str, now_str, lang='ar'
     ):
+        state_labels = self._get_state_labels(lang)
         active_ops = [
             res for res in operational_results.values() if res['state'] == STATE_AVAILABLE
         ]
@@ -1335,7 +2351,7 @@ class CeoDashboardService(models.AbstractModel):
 
         if not active_ops and not mail_ready:
             unavail_state, unavail_reason = self._resolve_aggregate_unavailable_state(
-                operational_results
+                operational_results, lang
             )
             if (
                 unavail_state == STATE_NOT_INSTALLED
@@ -1343,12 +2359,14 @@ class CeoDashboardService(models.AbstractModel):
                 and mail_info['state'] == STATE_NO_RECORDS
             ):
                 unavail_state = STATE_NO_RECORDS
-                unavail_reason = _(
-                    "Scheduled Activities is installed with 0 records, and no operational modules have records."
+                unavail_reason = self._txt(
+                    lang,
+                    'نظام الأنشطة المجدولة مثبت بدون سجلات، ولا توجد سجلات تشغيلية حالياً.',
+                    'Scheduled Activities is installed with 0 records, and no operational modules have records.',
                 )
             return {
                 'state': unavail_state,
-                'state_label': self._get_state_labels()[unavail_state],
+                'state_label': state_labels[unavail_state],
                 'reason': unavail_reason,
                 'items': [],
                 'coverage_warnings': [],
@@ -1357,31 +2375,36 @@ class CeoDashboardService(models.AbstractModel):
         alert_items = []
         coverage_warnings = []
 
-        # 1. Overdue Scheduled Activities (mail.activity)
         if mail_ready:
             Activity = self.env['mail.activity']
             overdue_act_dom = Domain('active', '=', True) & Domain('date_deadline', '<', today_str)
-            overdue_act_count = Activity.search_count(overdue_act_dom)
+            scoped_overdue = self._filter_accessible_company_activities(
+                Activity, overdue_act_dom, companies, limit=None
+            )
+            overdue_act_count = len(scoped_overdue)
             if overdue_act_count > 0:
                 alert_items.append({
                     'id': 'mail_activity_overdue',
                     'severity': 'critical',
-                    'severity_label': _("Overdue"),
-                    'title': _("Overdue Scheduled Activities"),
-                    'description': _(
-                        "%(count)s scheduled follow-up activity(ies) are past their due date.",
+                    'severity_label': self._txt(lang, 'متأخر', 'Overdue'),
+                    'title': self._txt(
+                        lang, 'أنشطة ومتابعات مجدولة متأخرة', 'Overdue Scheduled Activities'
+                    ),
+                    'description': self._txt(
+                        lang,
+                        'يوجد %(count)s نشاط متابعة مجدول تجاوز تاريخ الاستحقاق المحدد.',
+                        '%(count)s scheduled follow-up activity(ies) are past their due date.',
                         count=overdue_act_count,
                     ),
                     'count': overdue_act_count,
-                    'source_label': _("Discuss / Mail"),
+                    'source_label': self._txt(lang, 'الأنشطة المجدولة', 'Activities'),
                     'action': {
-                        'name': _("Overdue Activities"),
+                        'name': self._txt(lang, 'الأنشطة المتأخرة', 'Overdue Activities'),
                         'res_model': 'mail.activity',
-                        'domain': list(overdue_act_dom),
+                        'domain': [('id', 'in', scoped_overdue.ids)],
                     },
                 })
 
-        # 2. Per-module Delayed Operations & Executive Approval Queues
         for src in active_ops:
             m = src['metrics']
             model_key = src['model']
@@ -1389,15 +2412,19 @@ class CeoDashboardService(models.AbstractModel):
 
             if m['open'] > 0 and not m['deadline_supported']:
                 coverage_warnings.append(
-                    _(
-                        "%(label)s: deadline field is unavailable; overdue check skipped.",
+                    self._txt(
+                        lang,
+                        '%(label)s: حقل موعد الاستحقاق غير متاح؛ تم تخطي فحص التأخير.',
+                        '%(label)s: deadline field is unavailable; overdue check skipped.',
                         label=src['label'],
                     )
                 )
             elif m['open'] > 0 and m['scheduled_open'] == 0:
                 coverage_warnings.append(
-                    _(
-                        "%(label)s: %(open)s open record(s) have no deadline date set.",
+                    self._txt(
+                        lang,
+                        '%(label)s: يوجد %(open)s سجل مفتوح بدون تاريخ استحقاق محدد.',
+                        '%(label)s: %(open)s open record(s) have no deadline date set.',
                         label=src['label'],
                         open=m['open'],
                     )
@@ -1407,26 +2434,29 @@ class CeoDashboardService(models.AbstractModel):
                 alert_items.append({
                     'id': f"{model_key}_delayed",
                     'severity': 'critical',
-                    'severity_label': _("Overdue"),
-                    'title': _(
-                        "Delayed %(label)s",
+                    'severity_label': self._txt(lang, 'متأخر', 'Overdue'),
+                    'title': self._txt(
+                        lang,
+                        'تأخر في %(label)s',
+                        'Delayed %(label)s',
                         label=src['label'],
                     ),
-                    'description': _(
-                        "%(count)s open record(s) in %(label)s have exceeded their scheduled deadline.",
+                    'description': self._txt(
+                        lang,
+                        'تجاوز %(count)s سجل مفتوح في %(label)s الموعد المجدول للتنفيذ.',
+                        '%(count)s open record(s) in %(label)s have exceeded their scheduled deadline.',
                         count=m['delayed'],
                         label=src['label'],
                     ),
                     'count': m['delayed'],
                     'source_label': src['app_name'],
                     'action': {
-                        'name': _("Delayed %(label)s", label=src['label']),
+                        'name': self._txt(lang, 'السجلات المتأخرة — %(label)s', 'Delayed %(label)s', label=src['label']),
                         'res_model': model_key,
                         'domain': src['domains']['delayed'],
                     },
                 })
 
-            # Specific executive bottlenecks: Purchase Orders awaiting approval
             if model_key == 'purchase.order':
                 approve_dom = Domain(src['domains']['all']) & Domain('state', '=', 'to approve')
                 to_approve_count = model_obj.search_count(approve_dom)
@@ -1434,22 +2464,25 @@ class CeoDashboardService(models.AbstractModel):
                     alert_items.append({
                         'id': 'purchase_to_approve',
                         'severity': 'warning',
-                        'severity_label': _("Approval Needed"),
-                        'title': _("Purchase Orders Awaiting Approval"),
-                        'description': _(
-                            "%(count)s purchase order(s) require management approval before confirmation.",
+                        'severity_label': self._txt(lang, 'اعتماد مطلوب', 'Approval Needed'),
+                        'title': self._txt(
+                            lang, 'أوامر شراء بانتظار الاعتماد الإداري', 'Purchase Orders Awaiting Approval'
+                        ),
+                        'description': self._txt(
+                            lang,
+                            'يتطلب %(count)s أمر شراء اعتماد الإدارة قبل التأكيد النهائي.',
+                            '%(count)s purchase order(s) require management approval before confirmation.',
                             count=to_approve_count,
                         ),
                         'count': to_approve_count,
                         'source_label': src['app_name'],
                         'action': {
-                            'name': _("Purchase Orders to Approve"),
+                            'name': self._txt(lang, 'أوامر شراء للاعتماد', 'Purchase Orders to Approve'),
                             'res_model': 'purchase.order',
                             'domain': list(approve_dom),
                         },
                     })
 
-            # Project Tasks with Changes Requested
             if model_key == 'project.task':
                 changes_dom = Domain(src['domains']['all']) & Domain(
                     'state', '=', '02_changes_requested'
@@ -1459,22 +2492,25 @@ class CeoDashboardService(models.AbstractModel):
                     alert_items.append({
                         'id': 'project_changes_requested',
                         'severity': 'warning',
-                        'severity_label': _("Attention"),
-                        'title': _("Tasks With Changes Requested"),
-                        'description': _(
-                            "%(count)s project task(s) are flagged with changes requested.",
+                        'severity_label': self._txt(lang, 'متابعة', 'Attention'),
+                        'title': self._txt(
+                            lang, 'مهام مشاريع مطلوب إجراء تعديلات عليها', 'Tasks With Changes Requested'
+                        ),
+                        'description': self._txt(
+                            lang,
+                            'تم طلب تعديلات على %(count)s مهمة مشروع نشطة.',
+                            '%(count)s project task(s) are flagged with changes requested.',
                             count=changes_count,
                         ),
                         'count': changes_count,
                         'source_label': src['app_name'],
                         'action': {
-                            'name': _("Tasks — Changes Requested"),
+                            'name': self._txt(lang, 'مهام مطلوبة التعديل', 'Tasks — Changes Requested'),
                             'res_model': 'project.task',
                             'domain': list(changes_dom),
                         },
                     })
 
-            # Inventory Transfers Waiting Availability
             if model_key == 'stock.picking':
                 waiting_dom = Domain(src['domains']['all']) & Domain(
                     'state', 'in', ['waiting', 'confirmed']
@@ -1484,16 +2520,20 @@ class CeoDashboardService(models.AbstractModel):
                     alert_items.append({
                         'id': 'stock_waiting_availability',
                         'severity': 'info',
-                        'severity_label': _("Pending Stock"),
-                        'title': _("Transfers Waiting on Availability"),
-                        'description': _(
-                            "%(count)s inventory transfer(s) are waiting on stock or upstream operations.",
+                        'severity_label': self._txt(lang, 'انتظار توفر', 'Pending Stock'),
+                        'title': self._txt(
+                            lang, 'تحويلات مخزنية بانتظار توفر الأصناف', 'Transfers Waiting on Availability'
+                        ),
+                        'description': self._txt(
+                            lang,
+                            'يوجد %(count)s أمر تحويل مخزني بانتظار توفر الرصيد أو عملية سابقة.',
+                            '%(count)s inventory transfer(s) are waiting on stock or upstream operations.',
                             count=waiting_count,
                         ),
                         'count': waiting_count,
                         'source_label': src['app_name'],
                         'action': {
-                            'name': _("Waiting Transfers"),
+                            'name': self._txt(lang, 'التحويلات المنتظرة', 'Waiting Transfers'),
                             'res_model': 'stock.picking',
                             'domain': list(waiting_dom),
                         },
@@ -1502,15 +2542,16 @@ class CeoDashboardService(models.AbstractModel):
         severity_rank = {'critical': 0, 'warning': 1, 'info': 2}
         alert_items.sort(key=lambda a: (severity_rank.get(a['severity'], 9), -a['count'], a['id']))
 
-        # If zero alerts triggered ONLY because open records lacked deadlines, flag not_reliable!
         total_scheduled_open = sum(s['metrics']['scheduled_open'] for s in active_ops)
         total_open = sum(s['metrics']['open'] for s in active_ops)
         if not alert_items and total_open > 0 and total_scheduled_open == 0 and not mail_ready:
             return {
                 'state': STATE_NOT_RELIABLE,
-                'state_label': self._get_state_labels()[STATE_NOT_RELIABLE],
-                'reason': _(
-                    "Open operational records exist, but none have deadline dates configured to evaluate overdue alerts reliably."
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'reason': self._txt(
+                    lang,
+                    'توجد سجلات تشغيلية مفتوحة، لكن لم يتم ضبط تواريخ استحقاق لتقييم التنبيهات بدقة.',
+                    'Open operational records exist, but none have deadline dates configured to evaluate overdue alerts reliably.',
                 ),
                 'items': [],
                 'coverage_warnings': coverage_warnings,
@@ -1518,11 +2559,20 @@ class CeoDashboardService(models.AbstractModel):
 
         return {
             'state': STATE_AVAILABLE,
-            'state_label': self._get_state_labels()[STATE_AVAILABLE],
+            'state_label': state_labels[STATE_AVAILABLE],
             'reason': (
-                _("%(count)s active operational alert condition(s) detected.", count=len(alert_items))
+                self._txt(
+                    lang,
+                    'تم رصد %(count)s حالة تنبيه تشغيلي نشطة تستدعي المتابعة.',
+                    '%(count)s active operational alert condition(s) detected.',
+                    count=len(alert_items),
+                )
                 if alert_items
-                else _("All evaluated scheduled operations and approval queues are clear.")
+                else self._txt(
+                    lang,
+                    'جميع العمليات المجدولة وطوابير الاعتماد ضمن المسار الطبيعي دون تأخير.',
+                    'All evaluated scheduled operations and approval queues are clear.',
+                )
             ),
             'items': alert_items,
             'coverage_warnings': coverage_warnings,
@@ -1534,88 +2584,88 @@ class CeoDashboardService(models.AbstractModel):
 
     @api.model
     def _build_recent_activities(
-        self, operational_results, supporting_results, companies, today_date
+        self, operational_results, supporting_results, companies, today_date, lang='ar'
     ):
+        state_labels = self._get_state_labels(lang)
         mail_info = supporting_results.get('mail.activity')
         active_ops = [
             res for res in operational_results.values() if res['state'] == STATE_AVAILABLE
         ]
 
-        # Prefer mail.activity when installed & holding records
         if mail_info and mail_info['state'] == STATE_AVAILABLE:
             Activity = self.env['mail.activity'].with_context(active_test=False)
-            fetch_fields = ['res_name', 'date_deadline', 'user_id', 'active', 'write_date']
             opt = set(mail_info['available_optional_fields'])
-            for extra in ('summary', 'activity_type_id', 'res_model', 'res_id', 'date_done'):
-                if extra in opt:
-                    fetch_fields.append(extra)
-
-            records = Activity.search_fetch(
-                Domain.TRUE,
-                fetch_fields,
-                order='write_date desc, id desc',
-                limit=8,
+            records = self._filter_accessible_company_activities(
+                Activity, Domain.TRUE, companies, limit=8
             )
-            items = []
-            for rec in records:
-                is_done = not rec.active
-                deadline = fields.Date.to_date(rec.date_deadline) if rec.date_deadline else None
-                if is_done:
-                    act_status = 'completed'
-                    act_status_label = _("Completed")
-                elif deadline and deadline < today_date:
-                    act_status = 'overdue'
-                    act_status_label = _("Overdue")
-                elif deadline and deadline == today_date:
-                    act_status = 'today'
-                    act_status_label = _("Due Today")
-                else:
-                    act_status = 'planned'
-                    act_status_label = _("Planned")
+            if records:
+                items = []
+                for rec in records:
+                    is_done = not rec.active
+                    deadline = fields.Date.to_date(rec.date_deadline) if rec.date_deadline else None
+                    if is_done:
+                        act_status = 'completed'
+                        act_status_label = self._txt(lang, 'منجز', 'Completed')
+                    elif deadline and deadline < today_date:
+                        act_status = 'overdue'
+                        act_status_label = self._txt(lang, 'متأخر', 'Overdue')
+                    elif deadline and deadline == today_date:
+                        act_status = 'today'
+                        act_status_label = self._txt(lang, 'يستحق اليوم', 'Due Today')
+                    else:
+                        act_status = 'planned'
+                        act_status_label = self._txt(lang, 'مجدول', 'Planned')
 
-                type_name = (
-                    rec.activity_type_id.display_name
-                    if 'activity_type_id' in opt and rec.activity_type_id
-                    else _("Activity")
-                )
-                summary = rec.summary if 'summary' in opt and rec.summary else type_name
-                res_model = rec.res_model if 'res_model' in opt else False
-                res_id = rec.res_id if 'res_id' in opt else False
-                can_navigate = bool(
-                    res_model
-                    and res_id
-                    and res_model in self.env
-                    and self.env[res_model].has_access('read')
-                )
+                    type_name = (
+                        rec.activity_type_id.display_name
+                        if 'activity_type_id' in opt and rec.activity_type_id
+                        else self._txt(lang, 'نشاط متابعة', 'Activity')
+                    )
+                    summary = rec.summary if 'summary' in opt and rec.summary else type_name
+                    res_model = rec.res_model if 'res_model' in opt else False
+                    res_id = rec.res_id if 'res_id' in opt else False
+                    can_navigate = bool(
+                        res_model
+                        and res_id
+                        and res_model in self.env
+                        and self.env[res_model].has_access('read')
+                    )
 
-                items.append({
-                    'id': f"activity_{rec.id}",
-                    'kind': 'mail.activity',
-                    'title': summary,
-                    'record_name': rec.res_name or _("Linked Document"),
-                    'model_label': type_name,
-                    'user_name': rec.user_id.display_name if rec.user_id else _("Unassigned"),
-                    'date_display': fields.Date.to_string(
-                        rec.date_done if is_done and 'date_done' in opt and rec.date_done else deadline
-                    ) or '',
-                    'status': act_status,
-                    'status_label': act_status_label,
-                    'target': (
-                        {'res_model': res_model, 'res_id': res_id}
-                        if can_navigate
-                        else None
+                    items.append({
+                        'id': f"activity_{rec.id}",
+                        'kind': 'mail.activity',
+                        'title': summary,
+                        'record_name': rec.res_name or self._txt(lang, 'سجل مرتبط', 'Linked Record'),
+                        'model_label': type_name,
+                        'user_name': (
+                            rec.user_id.display_name
+                            if rec.user_id
+                            else self._txt(lang, 'غير مسند', 'Unassigned')
+                        ),
+                        'date_display': fields.Date.to_string(
+                            rec.date_done if is_done and 'date_done' in opt and rec.date_done else deadline
+                        ) or '',
+                        'status': act_status,
+                        'status_label': act_status_label,
+                        'target': (
+                            {'res_model': res_model, 'res_id': res_id}
+                            if can_navigate
+                            else None
+                        ),
+                    })
+
+                return {
+                    'state': STATE_AVAILABLE,
+                    'state_label': state_labels[STATE_AVAILABLE],
+                    'source_type': 'mail.activity',
+                    'reason': self._txt(
+                        lang,
+                        'أحدث أنشطة المتابعة المجدولة والمنجزة ضمن نطاق الشركة النشطة.',
+                        'Recent scheduled and completed follow-up activities in active company scope.',
                     ),
-                })
+                    'items': items,
+                }
 
-            return {
-                'state': STATE_AVAILABLE,
-                'state_label': self._get_state_labels()[STATE_AVAILABLE],
-                'source_type': 'mail.activity',
-                'reason': _("Showing recent scheduled and completed follow-up activities."),
-                'items': items,
-            }
-
-        # Fallback to verified operational record updates ONLY when real operational records exist
         if active_ops:
             items = []
             for src in active_ops:
@@ -1634,31 +2684,34 @@ class CeoDashboardService(models.AbstractModel):
                         'title': rec.display_name or rec.name or f"{src['label']} #{rec.id}",
                         'record_name': src['label'],
                         'model_label': src['app_name'],
-                        'user_name': _("Operational Update"),
+                        'user_name': self._txt(lang, 'تحديث تشغيلي', 'Operational Update'),
                         'date_display': fields.Datetime.to_string(rec.write_date) if rec.write_date else '',
                         'status': 'updated',
-                        'status_label': _("Updated"),
+                        'status_label': self._txt(lang, 'محدّث', 'Updated'),
                         'target': {'res_model': model_key, 'res_id': rec.id},
                     })
             items.sort(key=lambda x: (x['date_display'], x['id']), reverse=True)
             return {
                 'state': STATE_AVAILABLE,
-                'state_label': self._get_state_labels()[STATE_AVAILABLE],
+                'state_label': state_labels[STATE_AVAILABLE],
                 'source_type': 'operational_updates',
-                'reason': _(
-                    "No scheduled mail.activity records found; showing recent verified operational record updates."
+                'reason': self._txt(
+                    lang,
+                    'لا توجد أنشطة مجدولة؛ يتم عرض أحدث التحديثات الموثقة على السجلات التشغيلية.',
+                    'No scheduled activity records found; showing recent verified operational record updates.',
                 ),
                 'items': items[:8],
             }
 
-        # Honest unavailable state
         if not mail_info or mail_info['state'] == STATE_NOT_INSTALLED:
             return {
                 'state': STATE_NOT_INSTALLED,
-                'state_label': self._get_state_labels()[STATE_NOT_INSTALLED],
+                'state_label': state_labels[STATE_NOT_INSTALLED],
                 'source_type': None,
-                'reason': _(
-                    "Neither Discuss / Mail (mail.activity) nor operational business apps are installed."
+                'reason': self._txt(
+                    lang,
+                    'تطبيقات المتابعة المجدولة والعمليات التشغيلية غير مثبتة حالياً.',
+                    'Neither Scheduled Activities nor operational business apps are installed.',
                 ),
                 'items': [],
             }
@@ -1666,7 +2719,7 @@ class CeoDashboardService(models.AbstractModel):
         if mail_info['state'] in (STATE_MISSING_FIELDS, STATE_NOT_RELIABLE):
             return {
                 'state': mail_info['state'],
-                'state_label': self._get_state_labels()[mail_info['state']],
+                'state_label': state_labels[mail_info['state']],
                 'source_type': None,
                 'reason': mail_info['status_message'],
                 'items': [],
@@ -1674,9 +2727,13 @@ class CeoDashboardService(models.AbstractModel):
 
         return {
             'state': STATE_NO_RECORDS,
-            'state_label': self._get_state_labels()[STATE_NO_RECORDS],
+            'state_label': state_labels[STATE_NO_RECORDS],
             'source_type': None,
-            'reason': _("No scheduled activities or operational records exist yet."),
+            'reason': self._txt(
+                lang,
+                'لا توجد أنشطة متابعة مجدولة أو سجلات تشغيلية حتى الآن.',
+                'No scheduled activities or operational records exist yet.',
+            ),
             'items': [],
         }
 
@@ -1690,18 +2747,18 @@ class CeoDashboardService(models.AbstractModel):
         operational_results,
         supporting_results,
         companies,
-        date_window,
-        status_filter,
         today_str,
+        today_start_str,
         now_str,
+        lang='ar',
     ):
+        state_labels = self._get_state_labels(lang)
         dept_info = supporting_results.get('hr.department')
         emp_info = supporting_results.get('hr.employee')
         active_ops = [
             res for res in operational_results.values() if res['state'] == STATE_AVAILABLE
         ]
 
-        # 1. Not Installed check
         if (
             not dept_info
             or dept_info['state'] == STATE_NOT_INSTALLED
@@ -1710,9 +2767,11 @@ class CeoDashboardService(models.AbstractModel):
         ):
             return {
                 'state': STATE_NOT_INSTALLED,
-                'state_label': self._get_state_labels()[STATE_NOT_INSTALLED],
-                'reason': _(
-                    "Employees / HR Departments module (hr) is not installed; department performance cannot be evaluated."
+                'state_label': state_labels[STATE_NOT_INSTALLED],
+                'reason': self._txt(
+                    lang,
+                    'تطبيق الموارد البشرية والأقسام غير مثبت؛ يتعذر احتساب مؤشرات أداء الإدارات.',
+                    'HR / Departments module is not installed; department performance cannot be evaluated.',
                 ),
                 'departments': [],
                 'unattributed_operations': None,
@@ -1723,31 +2782,35 @@ class CeoDashboardService(models.AbstractModel):
         ):
             return {
                 'state': STATE_NOT_INSTALLED,
-                'state_label': self._get_state_labels()[STATE_NOT_INSTALLED],
-                'reason': _(
-                    "HR is installed, but no operational workflow modules (CRM, Project, Sales, Purchase, Inventory) are installed."
+                'state_label': state_labels[STATE_NOT_INSTALLED],
+                'reason': self._txt(
+                    lang,
+                    'تطبيق الموارد البشرية مثبت، ولكن لا توجد تطبيقات عمليات تشغيلية مثبتة لربط الأداء.',
+                    'HR is installed, but no operational workflow modules are installed.',
                 ),
                 'departments': [],
                 'unattributed_operations': None,
             }
 
-        # 2. Access / Missing Fields check on HR
         for hr_src in (dept_info, emp_info):
             if hr_src['state'] in (STATE_NOT_RELIABLE, STATE_MISSING_FIELDS):
                 return {
                     'state': hr_src['state'],
-                    'state_label': self._get_state_labels()[hr_src['state']],
+                    'state_label': state_labels[hr_src['state']],
                     'reason': hr_src['status_message'],
                     'departments': [],
                     'unattributed_operations': None,
                 }
 
-        # 3. No Records check on Departments, Employees, or Operations
         if dept_info['state'] == STATE_NO_RECORDS:
             return {
                 'state': STATE_NO_RECORDS,
-                'state_label': self._get_state_labels()[STATE_NO_RECORDS],
-                'reason': _("No HR department records exist in the active company scope."),
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'reason': self._txt(
+                    lang,
+                    'لا توجد أقسام أو إدارات مسجلة ضمن نطاق الشركة النشطة.',
+                    'No HR department records exist in the active company scope.',
+                ),
                 'departments': [],
                 'unattributed_operations': None,
             }
@@ -1755,8 +2818,12 @@ class CeoDashboardService(models.AbstractModel):
         if emp_info['state'] == STATE_NO_RECORDS:
             return {
                 'state': STATE_NO_RECORDS,
-                'state_label': self._get_state_labels()[STATE_NO_RECORDS],
-                'reason': _("HR departments exist, but no employee records exist to link operational users."),
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'reason': self._txt(
+                    lang,
+                    'توجد أقسام مسجلة، لكن لا توجد سجلات موظفين لربط مسؤولي العمليات.',
+                    'HR departments exist, but no employee records exist to link operational users.',
+                ),
                 'departments': [],
                 'unattributed_operations': None,
             }
@@ -1764,24 +2831,27 @@ class CeoDashboardService(models.AbstractModel):
         if not active_ops:
             return {
                 'state': STATE_NO_RECORDS,
-                'state_label': self._get_state_labels()[STATE_NO_RECORDS],
-                'reason': _(
-                    "HR departments exist, but zero operational records are available in the selected scope."
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'reason': self._txt(
+                    lang,
+                    'الأقسام مسجلة، لكن لا توجد سجلات تشغيلية نشطة في النطاق المختار حالياً.',
+                    'HR departments exist, but zero operational records are available in the selected scope.',
                 ),
                 'departments': [],
                 'unattributed_operations': None,
             }
 
-        # Verify employee linkage fields (user_id & department_id)
         emp_opt = set(emp_info['available_optional_fields'])
         missing_link_fields = [f for f in ('user_id', 'department_id') if f not in emp_opt]
         if missing_link_fields:
             return {
                 'state': STATE_MISSING_FIELDS,
-                'state_label': self._get_state_labels()[STATE_MISSING_FIELDS],
-                'reason': _(
-                    "Employee directory is missing readable linkage fields required for department attribution: %(fields)s.",
-                    fields=", ".join(missing_link_fields),
+                'state_label': state_labels[STATE_MISSING_FIELDS],
+                'reason': self._txt(
+                    lang,
+                    'دليل الموظفين يفتقر إلى حقول الربط المطلوبة لاحتساب أداء الأقسام: %(fields)s.',
+                    'Employee directory is missing readable linkage fields required for department attribution: %(fields)s.',
+                    fields=', '.join(missing_link_fields),
                 ),
                 'departments': [],
                 'unattributed_operations': None,
@@ -1796,8 +2866,8 @@ class CeoDashboardService(models.AbstractModel):
         if not departments:
             return {
                 'state': STATE_NO_RECORDS,
-                'state_label': self._get_state_labels()[STATE_NO_RECORDS],
-                'reason': _("No active HR departments found."),
+                'state_label': state_labels[STATE_NO_RECORDS],
+                'reason': self._txt(lang, 'لا توجد أقسام نشطة.', 'No active HR departments found.'),
                 'departments': [],
                 'unattributed_operations': None,
             }
@@ -1817,7 +2887,6 @@ class CeoDashboardService(models.AbstractModel):
             for dept in departments
         }
 
-        # Single batched _read_group for headcount per department
         for dept_rec, emp_count in Emp._read_group(
             emp_comp_dom & Domain('department_id', 'in', list(dept_map)),
             ['department_id'],
@@ -1826,7 +2895,6 @@ class CeoDashboardService(models.AbstractModel):
             if dept_rec and dept_rec.id in dept_map:
                 dept_map[dept_rec.id]['employee_count'] = emp_count
 
-        # Map res.users -> department_id for employees linked to both a user and a department
         linked_emps = Emp.search_fetch(
             emp_comp_dom
             & Domain('user_id', '!=', False)
@@ -1842,9 +2910,11 @@ class CeoDashboardService(models.AbstractModel):
         if not user_to_dept:
             return {
                 'state': STATE_NOT_RELIABLE,
-                'state_label': self._get_state_labels()[STATE_NOT_RELIABLE],
-                'reason': _(
-                    "Departments and operations exist, but no employees link an Odoo User (user_id) to a Department — department KPI attribution is not reliable."
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'reason': self._txt(
+                    lang,
+                    'توجد أقسام وعمليات، لكن لا يوجد موظفون مرتبطون بحسابات مستخدمين وأقسام معاً؛ يتعذر احتساب الأداء بدقة.',
+                    'Departments and operations exist, but no employees link a system user to a department — attribution is not reliable.',
                 ),
                 'departments': [],
                 'unattributed_operations': sum(s['metrics']['total'] for s in active_ops),
@@ -1868,6 +2938,7 @@ class CeoDashboardService(models.AbstractModel):
                 model_obj,
                 src['readiness']['available_optional_fields'],
                 today_str=today_str,
+                today_start_str=today_start_str,
                 now_str=now_str,
             )
 
@@ -1898,19 +2969,20 @@ class CeoDashboardService(models.AbstractModel):
         if attributed_total == 0:
             return {
                 'state': STATE_NOT_RELIABLE,
-                'state_label': self._get_state_labels()[STATE_NOT_RELIABLE],
-                'reason': _(
-                    "Operational records exist, none are assigned to users mapped to HR departments — department performance cannot be reliably calculated."
+                'state_label': state_labels[STATE_NOT_RELIABLE],
+                'reason': self._txt(
+                    lang,
+                    'توجد سجلات تشغيلية، لكنها غير مسندة إلى مستخدمين مرتبطين بأقسام؛ يتعذر احتساب أداء الأقسام بدقة.',
+                    'Operational records exist, none are assigned to users mapped to HR departments — department performance cannot be reliably calculated.',
                 ),
                 'departments': [],
                 'unattributed_operations': unattributed_total,
             }
 
+        na_label = self._txt(lang, 'غير متاح', 'N/A')
         dept_rows = []
         for d in dept_map.values():
             if d['total'] == 0:
-                # Only report performance metrics for departments backed by actual operational records,
-                # or show explicit N/A completion rate without fabricating 0%.
                 continue
             evaluable = d['total'] - d['cancelled']
             comp_rate = round((d['completed'] / evaluable) * 100.0, 1) if evaluable > 0 else None
@@ -1924,7 +2996,7 @@ class CeoDashboardService(models.AbstractModel):
                 'pending': d['pending'],
                 'delayed': d['delayed'],
                 'completion_rate': comp_rate,
-                'completion_rate_formatted': f"{comp_rate:.1f}%" if comp_rate is not None else _("N/A"),
+                'completion_rate_formatted': f"{comp_rate:.1f}%" if comp_rate is not None else na_label,
                 'action': {
                     'name': d['name'],
                     'res_model': 'hr.department',
@@ -1936,9 +3008,11 @@ class CeoDashboardService(models.AbstractModel):
 
         return {
             'state': STATE_AVAILABLE,
-            'state_label': self._get_state_labels()[STATE_AVAILABLE],
-            'reason': _(
-                "Verified attribution of %(attr)s operational assignment(s) across %(depts)s department(s).",
+            'state_label': state_labels[STATE_AVAILABLE],
+            'reason': self._txt(
+                lang,
+                'تم التحقق من إسناد %(attr)s عملية تشغيلية عبر %(depts)s قسم/إدارة نشطة.',
+                'Verified attribution of %(attr)s operational assignment(s) across %(depts)s department(s).',
                 attr=attributed_total,
                 depts=len(dept_rows),
             ),
@@ -1951,7 +3025,7 @@ class CeoDashboardService(models.AbstractModel):
     # -------------------------------------------------------------------------
 
     @api.model
-    def _summarize_readiness(self, sources_report):
+    def _summarize_readiness(self, sources_report, lang='ar'):
         counts = {
             STATE_AVAILABLE: 0,
             STATE_NO_RECORDS: 0,
@@ -1973,23 +3047,39 @@ class CeoDashboardService(models.AbstractModel):
 
         if operational_installed == 0:
             headline_state = STATE_NOT_INSTALLED
-            headline = _("No Operational Applications Installed")
-            explanation = _(
-                "Base Odoo is active, but optional operational apps (CRM, Project, Sales, Purchase, Inventory) "
-                "are not installed yet. Indicators are shown as unavailable rather than misleading zeros."
+            headline = self._txt(
+                lang,
+                'لا توجد تطبيقات تشغيلية مثبتة بعد',
+                'No Operational Applications Installed',
+            )
+            explanation = self._txt(
+                lang,
+                'النظام الأساسي نشط، ولكن تطبيقات الأعمال الاختيارية (المبيعات، المشتريات، المخزون، المشاريع، علاقات العملاء) غير مثبتة حالياً. تُعرض المؤشرات كغير متاحة بدلاً من أصفار مضللة.',
+                'Core platform is active, while optional business modules (Sales, Purchase, Inventory, Project, CRM) are not installed yet. Indicators are shown as unavailable rather than misleading zeros.',
             )
         elif operational_with_records == 0:
             headline_state = STATE_NO_RECORDS
-            headline = _("Operational Modules Installed — Awaiting Business Records")
-            explanation = _(
-                "One or more operational modules are installed, but zero matching operational records exist in the current scope. "
-                "KPIs remain marked unavailable until real records are created."
+            headline = self._txt(
+                lang,
+                'التطبيقات التشغيلية مثبتة — بانتظار تسجيل البيانات الفعلية',
+                'Operational Modules Installed — Awaiting Business Records',
+            )
+            explanation = self._txt(
+                lang,
+                'تم تثبيت تطبيق تشغيلي واحد أو أكثر، لكن لا توجد سجلات مطابقة ضمن النطاق الحالي. تبقى المؤشرات محددة كـ «لا توجد سجلات» حتى إدخال عمليات حقيقية.',
+                'One or more operational modules are installed, with zero matching records in the active scope. KPIs remain marked unavailable until real records exist.',
             )
         else:
             headline_state = STATE_AVAILABLE
-            headline = _("Live Operational Telemetry Active")
-            explanation = _(
-                "%(ready)s of %(installed)s installed operational workflow module(s) are actively supplying verified ORM metrics.",
+            headline = self._txt(
+                lang,
+                'المتابعة التشغيلية الفورية نشطة وموثقة',
+                'Live Operational Monitoring Active',
+            )
+            explanation = self._txt(
+                lang,
+                'يقوم %(ready)s من أصل %(installed)s قطاع تشغيلي مثبت بتغذية لوحة شركة النافذة للتقنية ببيانات فعلية موثقة.',
+                '%(ready)s of %(installed)s installed operational module(s) are actively supplying verified metrics.',
                 ready=operational_with_records,
                 installed=operational_installed,
             )

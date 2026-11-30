@@ -1,0 +1,47 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* odoo_ceo_dashboard
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-30 07:00+0000\n"
+"PO-Revision-Date: 2026-11-30 07:00+0000\n"
+"Last-Translator: Al-Nafitha Technology\n"
+"Language-Team: Arabic\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: odoo_ceo_dashboard
+#: model:ir.actions.client,name:odoo_ceo_dashboard.ceo_dashboard_action_overview
+msgid "Al-Nafitha Technology — CEO Monitoring Dashboard"
+msgstr "شركة النافذة للتقنية — لوحة متابعة الأداء التنفيذي"
+
+#. module: odoo_ceo_dashboard
+#: model:ir.ui.menu,name:odoo_ceo_dashboard.ceo_dashboard_menu_root
+msgid "Al-Nafitha Dashboard"
+msgstr "لوحة قيادة النافذة"
+
+#. module: odoo_ceo_dashboard
+#: model:ir.ui.menu,name:odoo_ceo_dashboard.ceo_dashboard_menu_overview
+msgid "Executive Overview"
+msgstr "النظرة التنفيذية الشاملة"
+
+#. module: odoo_ceo_dashboard
+#: model:res.groups.privilege,name:odoo_ceo_dashboard.res_groups_privilege_ceo_dashboard
+msgid "Al-Nafitha Executive Dashboard"
+msgstr "لوحة القيادة التنفيذية — شركة النافذة للتقنية"
+
+#. module: odoo_ceo_dashboard
+#: model:res.groups,name:odoo_ceo_dashboard.odoo_ceo_dashboard_group_viewer
+msgid "Dashboard Viewer"
+msgstr "مشاهد لوحة القيادة"
+
+#. module: odoo_ceo_dashboard
+#: model:res.groups,name:odoo_ceo_dashboard.odoo_ceo_dashboard_group_executive
+msgid "Executive"
+msgstr "تنفيذي"
