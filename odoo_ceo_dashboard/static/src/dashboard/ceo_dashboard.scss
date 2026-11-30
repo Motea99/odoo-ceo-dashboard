@@ -1,7 +1,61 @@
+@font-face {
+    font-family: "Tajawal";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/odoo_ceo_dashboard/static/src/fonts/tajawal-arabic-400-normal.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+    font-family: "Tajawal";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/odoo_ceo_dashboard/static/src/fonts/tajawal-latin-400-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F;
+}
+
+@font-face {
+    font-family: "Tajawal";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("/odoo_ceo_dashboard/static/src/fonts/tajawal-arabic-700-normal.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+    font-family: "Tajawal";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("/odoo_ceo_dashboard/static/src/fonts/tajawal-latin-700-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F;
+}
+
+@font-face {
+    font-family: "Tajawal";
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: url("/odoo_ceo_dashboard/static/src/fonts/tajawal-arabic-800-normal.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+    font-family: "Tajawal";
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: url("/odoo_ceo_dashboard/static/src/fonts/tajawal-latin-800-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F;
+}
+
 $o-odoo-ceo-dashboard-bg: #f4f6f9;
 $o-odoo-ceo-dashboard-surface: #ffffff;
 $o-odoo-ceo-dashboard-border: #e2e8f0;
-$o-odoo-ceo-dashboard-header-start: #0f172a;
+$o-odoo-ceo-dashboard-header-start: #0b1324;
 $o-odoo-ceo-dashboard-header-end: #1e293b;
 $o-odoo-ceo-dashboard-text-main: #0f172a;
 $o-odoo-ceo-dashboard-text-muted: #475569;
@@ -9,18 +63,46 @@ $o-odoo-ceo-dashboard-accent: #1d4ed8;
 $o-odoo-ceo-dashboard-emerald: #059669;
 
 .o_odoo_ceo_dashboard {
+    overflow-x: hidden;
     background-color: $o-odoo-ceo-dashboard-bg;
     color: $o-odoo-ceo-dashboard-text-main;
+    font-family: "Tajawal", "DejaVu Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        font-family: inherit;
+    }
+}
+
+.o_odoo_ceo_inline_icon {
+    margin-inline-end: 0.38rem;
+}
+
+.o_odoo_ceo_trail_icon {
+    margin-inline-start: 0.35rem;
+}
+
+.o_odoo_ceo_inline_gap {
+    margin-inline-end: 0.3rem;
+}
+
+.o_odoo_ceo_rtl .o_odoo_ceo_dir_icon {
+    display: inline-block;
+    transform: scaleX(-1);
 }
 
 .o_odoo_ceo_dashboard_header {
-    padding: 1.75rem 2rem;
+    padding: 1.65rem 2rem;
     background: linear-gradient(
         135deg,
         $o-odoo-ceo-dashboard-header-start 0%,
         $o-odoo-ceo-dashboard-header-end 100%
     );
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
     color: #f8fafc;
 }
 
@@ -34,20 +116,46 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     margin: 0 auto;
 }
 
-.o_odoo_ceo_dashboard_eyebrow {
-    margin-bottom: 0.35rem;
-    color: #93c5fd;
-    font-size: 0.72rem;
+.o_odoo_ceo_dashboard_brand_row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.45rem;
+}
+
+.o_odoo_ceo_dashboard_brand_badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.24rem 0.72rem;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.38), rgba(14, 165, 233, 0.28));
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    color: #ffffff;
+    font-size: 0.82rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+}
+
+.o_odoo_ceo_dashboard_brand_alt {
+    color: #94a3b8;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.o_odoo_ceo_dashboard_eyebrow {
+    margin-bottom: 0.3rem;
+    color: #93c5fd;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
 }
 
 .o_odoo_ceo_dashboard_title {
     margin: 0 0 0.65rem;
     color: #ffffff;
-    font-size: 1.65rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
 }
 
 .o_odoo_ceo_dashboard_company_bar {
@@ -61,7 +169,7 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 .o_odoo_ceo_dashboard_meta_pill {
     display: inline-flex;
     align-items: center;
-    padding: 0.28rem 0.7rem;
+    padding: 0.28rem 0.72rem;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.08);
@@ -73,20 +181,50 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 0.9rem;
+}
+
+.o_odoo_ceo_dashboard_lang_switcher {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 0.55rem;
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.o_odoo_ceo_lang_btn {
+    padding: 0.34rem 0.78rem;
+    border: none;
+    border-radius: 0.42rem;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        color: #ffffff;
+    }
+
+    &.active {
+        background-color: #2563eb;
+        color: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
 }
 
 .o_odoo_ceo_dashboard_timestamp {
     display: flex;
     flex-direction: column;
-    text-align: right;
+    text-align: end;
 }
 
 .o_odoo_ceo_dashboard_timestamp_label {
     color: #94a3b8;
     font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.03em;
 }
 
 .o_odoo_ceo_dashboard_timestamp_value {
@@ -96,6 +234,8 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 }
 
 .o_odoo_ceo_dashboard_refresh_btn {
+    display: inline-flex;
+    align-items: center;
     padding: 0.5rem 1rem;
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 0.5rem;
@@ -112,9 +252,121 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 }
 
 .o_odoo_ceo_dashboard_shell {
+    width: 100%;
     max-width: 1480px;
+    min-width: 0;
     margin: 0 auto;
-    padding: 1.5rem 2rem 2.5rem;
+    padding: 1.4rem 2rem 2.5rem;
+    box-sizing: border-box;
+}
+
+.o_odoo_ceo_dashboard_demo_warning_body,
+.o_odoo_ceo_dashboard_banner_content > div,
+.o_odoo_ceo_dashboard_panel,
+.o_odoo_ceo_dashboard_kpi_card,
+.o_odoo_ceo_dashboard_domain_card {
+    min-width: 0;
+}
+
+.o_odoo_ceo_dashboard_demo_warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    margin-bottom: 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 2px solid #f59e0b;
+    border-inline-start-width: 6px;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    color: #78350f;
+    box-shadow: 0 2px 8px rgba(217, 119, 6, 0.12);
+}
+
+.o_odoo_ceo_dashboard_demo_warning_icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    border-radius: 0.55rem;
+    background-color: #fde68a;
+    color: #b45309;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.o_odoo_ceo_dashboard_demo_warning_top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.25rem;
+}
+
+.o_odoo_ceo_dashboard_demo_warning_badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background-color: #d97706;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.o_odoo_ceo_dashboard_demo_warning_title {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #78350f;
+}
+
+.o_odoo_ceo_dashboard_demo_warning_msg {
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: #92400e;
+}
+
+.o_odoo_ceo_dashboard_unauthorized_panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+    margin-top: 1rem;
+    padding: 2.5rem 1.75rem;
+    border: 1px solid #fecaca;
+    border-radius: 0.9rem;
+    background-color: #ffffff;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.o_odoo_ceo_dashboard_unauthorized_icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.4rem;
+    height: 3.4rem;
+    margin-bottom: 1rem;
+    border-radius: 999px;
+    background-color: #fef2f2;
+    color: #dc2626;
+    font-size: 1.5rem;
+}
+
+.o_odoo_ceo_dashboard_unauthorized_title {
+    margin: 0 0 0.5rem;
+    color: #991b1b;
+    font-size: 1.2rem;
+    font-weight: 800;
+}
+
+.o_odoo_ceo_dashboard_unauthorized_desc {
+    max-width: 560px;
+    margin: 0;
+    color: #475569;
+    font-size: 0.9rem;
+    line-height: 1.55;
 }
 
 .o_odoo_ceo_dashboard_filter_bar {
@@ -133,16 +385,14 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 .o_odoo_ceo_dashboard_filter_group {
     display: flex;
     flex-direction: column;
-    min-width: 170px;
+    min-width: 175px;
 }
 
 .o_odoo_ceo_dashboard_filter_label {
     margin-bottom: 0.25rem;
     color: $o-odoo-ceo-dashboard-text-muted;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .o_odoo_ceo_dashboard_select,
@@ -164,21 +414,21 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     margin-bottom: 1.5rem;
     padding: 1rem 1.25rem;
     border: 1px solid $o-odoo-ceo-dashboard-border;
-    border-left-width: 4px;
+    border-inline-start-width: 4px;
     border-radius: 0.75rem;
     background-color: $o-odoo-ceo-dashboard-surface;
 }
 
 .o_odoo_ceo_dashboard_banner_available {
-    border-left-color: $o-odoo-ceo-dashboard-emerald;
+    border-inline-start-color: $o-odoo-ceo-dashboard-emerald;
 }
 
 .o_odoo_ceo_dashboard_banner_not_installed {
-    border-left-color: #475569;
+    border-inline-start-color: #475569;
 }
 
 .o_odoo_ceo_dashboard_banner_no_records {
-    border-left-color: #d97706;
+    border-inline-start-color: #d97706;
 }
 
 .o_odoo_ceo_dashboard_banner_content {
@@ -245,7 +495,8 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 }
 
 .o_odoo_ceo_dashboard_section_subtitle {
-    margin: 0.15rem 0 0;
+    display: block;
+    margin: 0.18rem 0 0;
     color: $o-odoo-ceo-dashboard-text-muted;
     font-size: 0.83rem;
 }
@@ -256,25 +507,38 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     gap: 1rem;
 }
 
+.o_odoo_ceo_dashboard_domain_grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+}
+
 @media (max-width: 1359.98px) {
     .o_odoo_ceo_dashboard_kpi_grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .o_odoo_ceo_dashboard_domain_grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 767.98px) {
-    .o_odoo_ceo_dashboard_kpi_grid {
+    .o_odoo_ceo_dashboard_kpi_grid,
+    .o_odoo_ceo_dashboard_domain_grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 479.98px) {
-    .o_odoo_ceo_dashboard_kpi_grid {
+    .o_odoo_ceo_dashboard_kpi_grid,
+    .o_odoo_ceo_dashboard_domain_grid {
         grid-template-columns: 1fr;
     }
 }
 
-.o_odoo_ceo_dashboard_kpi_card {
+.o_odoo_ceo_dashboard_kpi_card,
+.o_odoo_ceo_dashboard_domain_card {
     display: flex;
     flex-direction: column;
     padding: 1.15rem 1.2rem;
@@ -315,20 +579,61 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     font-size: 0.95rem;
 }
 
-.o_odoo_ceo_dashboard_kpi_title {
+.o_odoo_ceo_dashboard_kpi_title,
+.o_odoo_ceo_dashboard_domain_title {
     margin: 0 0 0.4rem;
     color: #334155;
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-size: 0.86rem;
+    font-weight: 700;
 }
 
 .o_odoo_ceo_dashboard_kpi_value {
     margin-bottom: 0.45rem;
     color: $o-odoo-ceo-dashboard-text-main;
-    font-size: 1.85rem;
+    font-size: 1.8rem;
     font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    line-height: 1.15;
+    text-align: start;
+}
+
+.o_odoo_ceo_dashboard_domain_headline {
+    margin-bottom: 0.2rem;
+    color: $o-odoo-ceo-dashboard-text-main;
+    font-size: 1.38rem;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: start;
+}
+
+.o_odoo_ceo_dashboard_domain_sub {
+    margin-bottom: 0.7rem;
+    color: #64748b;
+    font-size: 0.76rem;
+}
+
+.o_odoo_ceo_dashboard_domain_metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-top: auto;
+    padding-top: 0.65rem;
+    border-top: 1px solid #f1f5f9;
+}
+
+.o_odoo_ceo_dashboard_domain_metric_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+}
+
+.o_odoo_ceo_dashboard_domain_metric_lbl {
+    color: #475569;
+}
+
+.o_odoo_ceo_dashboard_domain_metric_val {
+    color: #0f172a;
 }
 
 .o_odoo_ceo_dashboard_kpi_unavailable {
@@ -370,7 +675,7 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     margin: auto 0 0;
     color: #64748b;
     font-size: 0.78rem;
-    line-height: 1.4;
+    line-height: 1.45;
 }
 
 .o_odoo_ceo_dashboard_kpi_drilldown {
@@ -379,7 +684,7 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     border-top: 1px solid #f1f5f9;
     color: $o-odoo-ceo-dashboard-accent;
     font-size: 0.76rem;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .o_odoo_ceo_dashboard_badge {
@@ -472,10 +777,8 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 .o_odoo_ceo_dashboard_stage_list_title {
     margin-bottom: 0.25rem;
     color: #64748b;
-    font-size: 0.73rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .o_odoo_ceo_dashboard_stage_row {
@@ -487,7 +790,7 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     border: 1px solid transparent;
     border-radius: 0.5rem;
     background-color: #f8fafc;
-    text-align: left;
+    text-align: start;
     font-size: 0.83rem;
 
     &:hover {
@@ -498,7 +801,7 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 
 .o_odoo_ceo_dashboard_stage_module {
     display: inline-block;
-    margin-right: 0.5rem;
+    margin-inline-end: 0.5rem;
     padding: 0.1rem 0.45rem;
     border-radius: 0.3rem;
     background-color: #e2e8f0;
@@ -570,23 +873,23 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     gap: 1rem;
     padding: 0.85rem 1rem;
     border: 1px solid $o-odoo-ceo-dashboard-border;
-    border-left-width: 4px;
+    border-inline-start-width: 4px;
     border-radius: 0.65rem;
     background-color: #ffffff;
 }
 
 .o_odoo_ceo_dashboard_alert_critical {
-    border-left-color: #dc2626;
+    border-inline-start-color: #dc2626;
     background-color: #fef2f2;
 }
 
 .o_odoo_ceo_dashboard_alert_warning {
-    border-left-color: #d97706;
+    border-inline-start-color: #d97706;
     background-color: #fffbeb;
 }
 
 .o_odoo_ceo_dashboard_alert_info {
-    border-left-color: #2563eb;
+    border-inline-start-color: #2563eb;
     background-color: #eff6ff;
 }
 
@@ -598,10 +901,8 @@ $o-odoo-ceo-dashboard-emerald: #059669;
 }
 
 .o_odoo_ceo_dashboard_alert_tag {
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .o_odoo_ceo_dashboard_alert_source {
@@ -723,10 +1024,8 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     thead th {
         border-bottom-width: 1px;
         color: #475569;
-        font-size: 0.73rem;
+        font-size: 0.75rem;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
     }
 }
 
@@ -806,6 +1105,35 @@ $o-odoo-ceo-dashboard-emerald: #059669;
     }
 
     .o_odoo_ceo_dashboard_timestamp {
-        text-align: left;
+        text-align: start;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .o_odoo_ceo_dashboard_header {
+        padding: 1.15rem 0.9rem;
+    }
+
+    .o_odoo_ceo_dashboard_shell {
+        padding: 1rem 0.85rem 2rem;
+    }
+
+    .o_odoo_ceo_dashboard_title {
+        font-size: 1.28rem;
+    }
+
+    .o_odoo_ceo_dashboard_filter_bar {
+        gap: 0.7rem;
+        padding: 0.8rem 0.85rem;
+    }
+
+    .o_odoo_ceo_dashboard_filter_group {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .o_odoo_ceo_dashboard_demo_warning {
+        padding: 0.85rem 0.9rem;
+        gap: 0.65rem;
     }
 }
